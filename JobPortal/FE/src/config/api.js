@@ -39,9 +39,6 @@ export const API_ENDPOINTS = {
   ADMIN_CONTACTS_PAGE: "/contacts/page/admin",
   UPDATE_CONTACT_STATUS: (id) => `/contacts/${id}/status/admin`,
 
-  // CSRF token endpoint
-  CSRF_TOKEN: "/csrf-token/public",
-
   // Admin User Management endpoints
   SEARCH_USER_BY_EMAIL: "/users/search/admin",
   ELEVATE_TO_EMPLOYER: (userId) => `/users/${userId}/role/employer/admin`,
