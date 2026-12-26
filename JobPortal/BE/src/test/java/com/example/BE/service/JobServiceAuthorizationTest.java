@@ -7,19 +7,20 @@ import com.example.BE.entity.Company;
 import com.example.BE.entity.Job;
 import com.example.BE.entity.JobApplication;
 import com.example.BE.entity.JobPortalUser;
+import com.example.BE.exception.ApiExceptions.BadRequestException;
+import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
+import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.impl.JobServiceImpl;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
-import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -98,7 +99,7 @@ class JobServiceAuthorizationTest {
                 .thenReturn(Optional.of(employerA));
         when(jobRepository.findById(20L)).thenReturn(Optional.of(jobB));
 
-        assertThrows(AccessDeniedException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> jobService.getApplicationsByJobForEmployer(20L, "employerA@techcorp.com"));
 
         verifyNoInteractions(jobApplicationRepository);
@@ -109,7 +110,7 @@ class JobServiceAuthorizationTest {
         when(userRepository.findJobPortalUserByEmail("orphan@example.com"))
                 .thenReturn(Optional.of(orphanEmployer));
 
-        assertThrows(AccessDeniedException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> jobService.getApplicationsByJobForEmployer(10L, "orphan@example.com"));
 
         verifyNoInteractions(jobRepository, jobApplicationRepository);
@@ -139,7 +140,7 @@ class JobServiceAuthorizationTest {
         when(jobApplicationRepository.findByIdWithJobAndCompany(200L))
                 .thenReturn(Optional.of(applicationB));
 
-        assertThrows(AccessDeniedException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> jobService.updateJobApplication(dto, "employerA@techcorp.com"));
 
         verify(jobApplicationRepository, never()).updateStatusAndNotesById(
@@ -155,7 +156,7 @@ class JobServiceAuthorizationTest {
         when(userRepository.findJobPortalUserByEmail("orphan@example.com"))
                 .thenReturn(Optional.of(orphanEmployer));
 
-        assertThrows(AccessDeniedException.class,
+        assertThrows(ForbiddenOperationException.class,
                 () -> jobService.updateJobApplication(dto, "orphan@example.com"));
 
         verifyNoInteractions(jobApplicationRepository);
@@ -183,7 +184,7 @@ class JobServiceAuthorizationTest {
                 .thenReturn(Optional.of(employerA));
         when(jobRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> jobService.getApplicationsByJobForEmployer(999L, "employerA@techcorp.com"));
     }
 
@@ -194,7 +195,51 @@ class JobServiceAuthorizationTest {
                 .thenReturn(Optional.of(employerA));
         when(jobApplicationRepository.findByIdWithJobAndCompany(999L)).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class,
+        assertThrows(ResourceNotFoundException.class,
                 () -> jobService.updateJobApplication(dto, "employerA@techcorp.com"));
+    }
+
+    @Test
+    void updateJobStatusWithInvalidStatusThrowsBadRequest() {
+        assertThrows(BadRequestException.class,
+                () -> jobService.updateJobStatus(10L, "INVALID", "employerA@techcorp.com"));
+        verifyNoInteractions(userRepository, jobRepository);
+    }
+
+    @Test
+    void updateJobStatusWithNullStatusThrowsBadRequest() {
+        assertThrows(BadRequestException.class,
+                () -> jobService.updateJobStatus(10L, null, "employerA@techcorp.com"));
+        verifyNoInteractions(userRepository, jobRepository);
+    }
+
+    @Test
+    void updateJobStatusForMissingJobThrowsNotFound() {
+        when(userRepository.findJobPortalUserByEmail("employerA@techcorp.com"))
+                .thenReturn(Optional.of(employerA));
+        when(jobRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> jobService.updateJobStatus(999L, "CLOSED", "employerA@techcorp.com"));
+    }
+
+    @Test
+    void updateJobStatusForOtherCompanyJobThrowsForbidden() {
+        when(userRepository.findJobPortalUserByEmail("employerA@techcorp.com"))
+                .thenReturn(Optional.of(employerA));
+        when(jobRepository.findById(20L)).thenReturn(Optional.of(jobB));
+
+        assertThrows(ForbiddenOperationException.class,
+                () -> jobService.updateJobStatus(20L, "CLOSED", "employerA@techcorp.com"));
+    }
+
+    @Test
+    void updateJobStatusWithoutCompanyThrowsForbidden() {
+        when(userRepository.findJobPortalUserByEmail("orphan@example.com"))
+                .thenReturn(Optional.of(orphanEmployer));
+
+        assertThrows(ForbiddenOperationException.class,
+                () -> jobService.updateJobStatus(10L, "CLOSED", "orphan@example.com"));
+        verifyNoInteractions(jobRepository);
     }
 }

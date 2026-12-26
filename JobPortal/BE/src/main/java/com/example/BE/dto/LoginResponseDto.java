@@ -1,4 +1,5 @@
 package com.example.BE.dto;
 
-public record LoginResponseDto(String message, UserDto user, String jwtToken) {
+// Giữ nguyên tên trường message, userDto, jwt để tương thích với FE AuthContext.jsx.
+public record LoginResponseDto(String message, UserDto userDto, String jwt) {
 }

@@ -5,8 +5,6 @@ import com.example.BE.company.service.ICompanyService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +23,6 @@ public class CompanyController {
     @GetMapping(path = "/public")
     public ResponseEntity<List<CompanyDto>> getAllCompanies(){
         List<CompanyDto> companyList = companyService.getAllCompanies();
-        System.out.println("so luong"+ companyList.size());
         return ResponseEntity.ok().body(companyList);
     }
 

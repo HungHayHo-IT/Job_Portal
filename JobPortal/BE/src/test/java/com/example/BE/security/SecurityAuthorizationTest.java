@@ -8,6 +8,8 @@ import com.example.BE.contact.service.IContactService;
 import com.example.BE.dto.JobDto;
 import com.example.BE.dto.ProfileDto;
 import com.example.BE.dto.UserDto;
+import com.example.BE.entity.JobPortalUser;
+import com.example.BE.entity.Role;
 import com.example.BE.job.controller.JobController;
 import com.example.BE.job.service.IJobService;
 import com.example.BE.repository.JobPortalUserRepository;
@@ -25,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -159,6 +162,31 @@ class SecurityAuthorizationTest {
         mockMvc.perform(get("/api/v1/companies/public")
                         .header("Authorization", "BadHeader"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void publicLoginReturnsExpectedJsonContract() throws Exception {
+        Role role = new Role();
+        role.setName("ROLE_JOB_SEEKER");
+        JobPortalUser user = new JobPortalUser();
+        user.setId(1L);
+        user.setName("John Doe");
+        user.setEmail("john@gmail.com");
+        user.setRole(role);
+        UsernamePasswordAuthenticationToken authenticated =
+                new UsernamePasswordAuthenticationToken(user, null, List.of());
+        when(authenticationProvider.supports(UsernamePasswordAuthenticationToken.class)).thenReturn(true);
+        when(authenticationProvider.authenticate(any())).thenReturn(authenticated);
+        when(jwtUtil.generateJwtToken(authenticated)).thenReturn("signed-jwt-token");
+
+        mockMvc.perform(post("/api/v1/auth/login/public")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"john@gmail.com\",\"password\":\"secret\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("OK"))
+                .andExpect(jsonPath("$.userDto.email").value("john@gmail.com"))
+                .andExpect(jsonPath("$.userDto.role").value("ROLE_JOB_SEEKER"))
+                .andExpect(jsonPath("$.jwt").value("signed-jwt-token"));
     }
 
     // 2. Chưa gửi token vào route bảo vệ -> phải trả 401.
@@ -318,12 +346,18 @@ class SecurityAuthorizationTest {
                 .thenThrow(new AccessDeniedException("You do not have permission to update this job application"));
 
         mockMvc.perform(get("/api/v1/jobs/applications/20/employer").header("Authorization", auth))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").exists())
+                .andExpect(jsonPath("$.message").exists());
         mockMvc.perform(patch("/api/v1/jobs/applications/employer")
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"applicationId\":200,\"status\":\"REJECTED\",\"notes\":\"x\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").exists())
+                .andExpect(jsonPath("$.message").exists());
     }
 
     // 6. Ma trận quyền ROLE_ADMIN: gọi được cả route admin có path variable, bị chặn 403 trên employer/jobseeker.
