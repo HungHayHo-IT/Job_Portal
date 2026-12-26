@@ -1,6 +1,7 @@
 package com.example.BE.security;
 
 import com.example.BE.security.filter.JwtTokenValidatorFilter;
+import com.example.BE.security.filter.RateLimitFilter;
 import com.example.BE.security.util.CorsProperties;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
@@ -53,6 +54,8 @@ public class JobPortalSecurityConfig {
                 })
                 // Gắn JWT filter trước bước kiểm tra xác thực mặc định của Spring.
                 .addFilterBefore(new JwtTokenValidatorFilter(PathConfig.publicPath(), environment), BasicAuthenticationFilter.class)
+                // Chạy sau JwtTokenValidatorFilter để lấy được email user đã xác thực cho route apply/đổi trạng thái, đồng thời vẫn chặn IP ở /api/v1/auth/**.
+                .addFilterAfter(new RateLimitFilter(environment), JwtTokenValidatorFilter.class)
                 .exceptionHandling(exception -> exception
                         // 403: đã đăng nhập nhưng không đủ quyền (sai role).
                         .accessDeniedHandler((request, response, accessDeniedException) -> {

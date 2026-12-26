@@ -185,6 +185,8 @@ class OutboxRelayWorkerTest {
     void applyForJobRollsBackAllTablesWhenOutboxSaveFails() {
         Long jobId = createTestJob();
         String seekerEmail = createTestJobSeekerEmail();
+        Integer baselineOutboxRows = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events", Integer.class);
 
         doThrow(new RuntimeException("Simulated outbox failure"))
                 .when(outboxEventRepository)
@@ -207,7 +209,7 @@ class OutboxRelayWorkerTest {
         assertEquals(0, count);
         assertEquals(0, apps);
         assertEquals(0, historyRows);
-        assertEquals(0, outboxRows);
+        assertEquals(baselineOutboxRows, outboxRows);
     }
 
     // Kiểm tra khi ghi outbox lỗi lúc Employer đổi trạng thái thì rollback cả status, status_history và outbox.

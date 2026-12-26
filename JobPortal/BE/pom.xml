@@ -137,6 +137,13 @@
 			<artifactId>caffeine</artifactId>
 		</dependency>
 
+		<!-- Rate limiting (Bucket4j for Java 17) -->
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>8.23.0</version>
+		</dependency>
+
 		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
