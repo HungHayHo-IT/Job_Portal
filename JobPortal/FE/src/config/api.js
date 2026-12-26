@@ -16,9 +16,11 @@ export const API_ENDPOINTS = {
   DELETE_COMPANY_BY_ID: (id) => `/companies/${id}/admin`,
   UPDATE_COMPANY_BY_ID: (id) => `/companies/${id}/admin`,
 
-  // Job endpoints (placeholder for future use)
+  // Job endpoints
   JOBS: "/jobs",
+  JOBS_PUBLIC: "/jobs/public",
   JOB_BY_ID: (id) => `/jobs/${id}`,
+  JOB_PUBLIC_BY_ID: (id) => `/jobs/${id}/public`,
 
   // Auth endpoints (placeholder for future use)
   LOGIN: "/auth/login/public",

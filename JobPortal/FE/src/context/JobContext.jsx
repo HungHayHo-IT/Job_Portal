@@ -21,7 +21,8 @@ export const JobProvider = ({ children }) => {
   const [postedJobs, setPostedJobs] = useState([]);
   const [allApplications, setAllApplications] = useState([]);
   const { user } = useAuth();
-  const { updateJobApplicationsCount } = useJobsData();
+  // Không tự kích hoạt tải /companies/public từ provider toàn cục; chỉ cập nhật local count nếu đã tải.
+  const { updateJobApplicationsCount } = useJobsData({ autoLoad: false });
 
   // Load user-specific jobs data from localStorage and backend
   useEffect(() => {

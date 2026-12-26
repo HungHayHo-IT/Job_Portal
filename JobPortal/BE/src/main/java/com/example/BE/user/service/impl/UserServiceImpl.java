@@ -171,17 +171,21 @@ public class UserServiceImpl implements IUserService {
         if (jobApplicationRepository.existsByUserIdAndJobId(user.getId(), jobId)) {
             throw new ConflictException("You have already applied for this job");
         }
-        // Create job application
+        // Chạy UPDATE atomic trước INSERT để lấy X-lock trên dòng jobs trước, tránh deadlock InnoDB
+        // (do khóa ngoại FK từ job_applications sang jobs có thể gây nâng cấp lock S -> X khi chạy song song).
+        // Nếu save bên dưới lỗi (ví dụ trùng đơn), @Transactional sẽ tự rollback lượt tăng này.
+        jobRepository.incrementApplicationsCount(jobId);
+        // Do clearAutomatically = true đã xóa entity khỏi persistence context, cần nạp lại Job và User
+        // để UserMapper đọc job.getCompany() (LAZY) không bị LazyInitializationException và trả count mới nhất.
+        Job refreshedJob = jobRepository.findById(jobId).orElse(job);
+        JobPortalUser managedUser = jobPortalUserRepository.findById(user.getId()).orElse(user);
         JobApplication application = new JobApplication();
-        application.setUser(user);
-        application.setJob(job);
+        application.setUser(managedUser);
+        application.setJob(refreshedJob);
         application.setAppliedAt(Instant.now());
         application.setStatus(ApplicationConstants.PENDING);
         application.setCoverLetter(applyJobRequestDto.coverLetter());
         JobApplication saved = jobApplicationRepository.save(application);
-        // Increment applications count
-        job.setApplicationsCount(job.getApplicationsCount() != null ? job.getApplicationsCount() + 1 : 1);
-        // jobRepository.save(job); - Optional
         return userMapper.mapToJobApplicationDto(saved);
     }
 
@@ -192,13 +196,12 @@ public class UserServiceImpl implements IUserService {
         if (!jobApplicationRepository.existsByUserIdAndJobId(user.getId(), jobId)) {
             throw new ResourceNotFoundException("You have not applied for this job");
         }
-        jobApplicationRepository.deleteByUserIdAndJobId(user.getId(), jobId);
-        Job job = requireJobById(jobId);
-
-        // Decrement applications count (ensure it doesn't go below 0)
-        if (job.getApplicationsCount() != null && job.getApplicationsCount() > 0) {
-            job.setApplicationsCount(job.getApplicationsCount() - 1);
-            // jobRepository.save(job); - Optional
+        // Giữ cùng thứ tự khóa như applyForJob (khóa dòng jobs trước khi xóa job_applications) để tránh deadlock.
+        jobRepository.decrementApplicationsCount(jobId);
+        int deleted = jobApplicationRepository.deleteByUserIdAndJobId(user.getId(), jobId);
+        // Nếu deleted == 0 nghĩa là request song song khác đã xóa đơn trước -> ném lỗi để rollback lượt giảm ở trên.
+        if (deleted == 0) {
+            throw new ResourceNotFoundException("You have not applied for this job");
         }
     }
 

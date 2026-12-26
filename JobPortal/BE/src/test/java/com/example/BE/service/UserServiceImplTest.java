@@ -319,7 +319,8 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(dto, result);
-        assertEquals(1, job.getApplicationsCount());
+        // Xác nhận service gọi query tăng counter atomic dưới DB thay vì cộng trên object trong RAM.
+        verify(jobRepository).incrementApplicationsCount(1L);
     }
 
     @Test
@@ -333,13 +334,15 @@ class UserServiceImplTest {
         when(jobApplicationRepository.existsByUserIdAndJobId(1L, 1L))
                 .thenReturn(true);
 
-        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+        when(jobApplicationRepository.deleteByUserIdAndJobId(1L, 1L))
+                .thenReturn(1);
 
         // Act
         userService.withdrawApplication(user.getEmail(), 1L);
 
         // Assert
-        assertEquals(0, job.getApplicationsCount());
+        // Xác nhận service gọi query giảm counter atomic dưới DB.
+        verify(jobRepository).decrementApplicationsCount(1L);
 
         verify(jobApplicationRepository)
                 .deleteByUserIdAndJobId(1L, 1L);
@@ -430,7 +433,8 @@ class UserServiceImplTest {
         JobApplicationDto result = userService.applyForJob(user.getEmail(), request);
 
         assertEquals(dto, result);
-        assertEquals(1, job.getApplicationsCount());
+        // Đảm bảo luồng nộp đơn hợp lệ có deadline tương lai cũng dùng atomic increment.
+        verify(jobRepository).incrementApplicationsCount(1L);
     }
 
     @Test
@@ -480,5 +484,18 @@ class UserServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> userService.withdrawApplication(user.getEmail(), 1L));
         verify(jobApplicationRepository, never()).deleteByUserIdAndJobId(anyLong(), anyLong());
+    }
+
+    // Mô phỏng race condition rút đơn 2 lần song song: lúc check exists thì có, lúc DELETE thì dòng đã bị xóa (trả 0).
+    // Mong đợi ném ResourceNotFoundException để Spring rollback lượt giảm applications_count.
+    @Test
+    void withdrawApplicationConcurrentDuplicateThrowsNotFound() {
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobApplicationRepository.existsByUserIdAndJobId(1L, 1L)).thenReturn(true);
+        when(jobApplicationRepository.deleteByUserIdAndJobId(1L, 1L)).thenReturn(0);
+
+        assertThrows(ResourceNotFoundException.class, () -> userService.withdrawApplication(user.getEmail(), 1L));
+        verify(jobRepository).decrementApplicationsCount(1L);
     }
 }

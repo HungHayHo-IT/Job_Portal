@@ -13,8 +13,11 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
 
     boolean existsByUserIdAndJobId(Long userId, Long jobId);
 
-    // Delete an application by user ID and job ID
-    void deleteByUserIdAndJobId(Long userId, Long jobId);
+    // Dùng JPQL @Modifying trả về số dòng đã xóa (int): nếu 2 request rút đơn chạy song song,
+    // request đến sau sẽ nhận 0 để service biết và rollback lượt giảm applications_count.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM JobApplication ja WHERE ja.user.id = :userId AND ja.job.id = :jobId")
+    int deleteByUserIdAndJobId(@Param("userId") Long userId, @Param("jobId") Long jobId);
 
     // Find all applications by user ID
     List<JobApplication> findByUserIdOrderByAppliedAtDesc(Long userId);

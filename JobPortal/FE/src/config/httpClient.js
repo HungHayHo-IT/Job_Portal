@@ -22,7 +22,11 @@ const PUBLIC_ENDPOINTS = [
   "/auth/register/public",
   "/companies/public",
   "/contacts/public",
+  "/jobs/public",
 ];
+
+// Pattern cho route công khai có path variable như /jobs/{id}/public để không gửi token cũ/hết hạn.
+const PUBLIC_ENDPOINT_PATTERNS = [/^\/jobs\/[^/]+\/public(\?.*)?$/];
 
 /**
  * Check if the request URL is a public endpoint
@@ -32,13 +36,14 @@ const isPublicEndpoint = (url) => {
   if (!url) {
     return false;
   }
-  return PUBLIC_ENDPOINTS.some((endpoint) => {
+  const matchesStatic = PUBLIC_ENDPOINTS.some((endpoint) => {
     return (
       url === endpoint ||
       url.startsWith(endpoint + "/") ||
       url.startsWith(endpoint + "?")
     );
   });
+  return matchesStatic || PUBLIC_ENDPOINT_PATTERNS.some((pattern) => pattern.test(url));
 };
 
 /**
@@ -72,6 +77,11 @@ httpClient.interceptors.response.use(
     return response;
   },
   (error) => {
+    // Bỏ qua log lỗi cho các request bị hủy chủ động bằng AbortController (debounce / đổi trang / unmount).
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     if (error.response) {
       console.error("[HTTP Response Error]", {
         status: error.response.status,

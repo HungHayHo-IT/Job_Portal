@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { useJobs } from "../context/JobContext";
-import { useJobsData } from "../contexts/JobsDataContext";
 import { useAuth } from "../context/AuthContext";
+import { fetchPublicJobById } from "../services/jobService";
 import ApplyJobModal from "../components/ApplyJobModal";
 import ConfirmationModal from "../components/ConfirmationModal";
 
@@ -10,7 +10,11 @@ const JobDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const [job, setJob] = useState(null);
+  const [job, setJob] = useState(location.state?.job || null);
+  const [loading, setLoading] = useState(!location.state?.job);
+  const [errorStatus, setErrorStatus] = useState(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [retryTick, setRetryTick] = useState(0);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [notification, setNotification] = useState(null);
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -23,31 +27,47 @@ const JobDetail = () => {
     isJobApplied,
     isJobSaved,
     withdrawApplication,
-    getJobByIdSync,
   } = useJobs();
-  const { jobs: apiJobs, getJobById } = useJobsData();
   const { user, isAuthenticated, isJobSeeker, isEmployer } = useAuth();
 
   useEffect(() => {
-    // First check if job data was passed via navigation state (from employer jobs page)
-    if (location.state?.job) {
-      // Job is already transformed via transformJob function
+    // Giữ shortcut từ MyJobs.jsx để Employer xem trực tiếp job DRAFT của công ty mình.
+    if (location.state?.job && String(location.state.job.id) === String(id)) {
       setJob(location.state.job);
-      return;
+      setLoading(false);
+      setErrorStatus(null);
+      setErrorMessage("");
+      return undefined;
     }
 
-    // Otherwise, try to get from API jobs
-    let foundJob = getJobById(id);
+    const controller = new AbortController();
+    setLoading(true);
+    setErrorStatus(null);
+    setErrorMessage("");
 
-    // If not found in API jobs, check user posted jobs
-    if (!foundJob) {
-      foundJob = getJobByIdSync(id, apiJobs);
-    }
+    fetchPublicJobById(id, controller.signal)
+      .then((data) => {
+        setJob(data);
+      })
+      .catch((err) => {
+        if (err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+          return;
+        }
+        setJob(null);
+        setErrorStatus(err.response?.status || 500);
+        setErrorMessage(
+          err.response?.data?.message ||
+            "The job you're looking for doesn't exist."
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
 
-    if (foundJob) {
-      setJob(foundJob);
-    }
-  }, [id, location.state, getJobById, getJobByIdSync, apiJobs]);
+    return () => controller.abort();
+  }, [id, location.state, retryTick]);
 
   const showNotification = (message, type = "success") => {
     setNotification({ message, type });
@@ -71,6 +91,11 @@ const JobDetail = () => {
   const confirmApply = async (coverLetter) => {
     const result = await applyForJob(job, coverLetter);
     if (result.success) {
+      setJob((prev) =>
+        prev
+          ? { ...prev, applicationsCount: (prev.applicationsCount || 0) + 1 }
+          : prev
+      );
       showNotification(result.message, "success");
     } else {
       if (result.requiresProfile) {
@@ -113,6 +138,14 @@ const JobDetail = () => {
   const confirmWithdraw = async () => {
     const result = await withdrawApplication(job.id);
     if (result.success) {
+      setJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              applicationsCount: Math.max((prev.applicationsCount || 0) - 1, 0),
+            }
+          : prev
+      );
       showNotification(result.message, "success");
     } else {
       showNotification(result.error, "error");
@@ -136,15 +169,57 @@ const JobDetail = () => {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-20 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-2 border-gray-300 border-t-primary-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600 dark:text-gray-400">
+            Loading job details...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (errorStatus && errorStatus !== 404 && errorStatus !== 400) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-20 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
+            Error Loading Job
+          </h2>
+          <p className="text-gray-600 dark:text-gray-400 mb-6">
+            {errorMessage || "Unable to load this job right now."}
+          </p>
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => setRetryTick((prev) => prev + 1)}
+              className="px-6 py-3 bg-primary-600 text-white rounded-xl font-semibold hover:bg-primary-700 transition-colors"
+            >
+              Retry
+            </button>
+            <Link
+              to="/jobs"
+              className="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 rounded-xl font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              Back to Jobs
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!job) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 pt-20 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pt-20 flex items-center justify-center px-4">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
             Job Not Found
           </h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            The job you're looking for doesn't exist.
+            {errorMessage || "The job you're looking for doesn't exist."}
           </p>
           <Link
             to="/jobs"
@@ -254,7 +329,7 @@ const JobDetail = () => {
                       }}
                     />
                     <div className="text-3xl font-bold text-primary-600 dark:text-primary-400 hidden w-16 h-16 items-center justify-center">
-                      {job.company.charAt(0)}
+                      {(job.company || "").charAt(0)}
                     </div>
                   </div>
                   <div>
@@ -440,7 +515,7 @@ const JobDetail = () => {
                 Requirements
               </h2>
               <div className="space-y-4">
-                {job.requirements.map((req, index) => (
+                {(job.requirements || []).map((req, index) => (
                   <div key={index} className="flex items-start space-x-3">
                     <div className="w-2 h-2 bg-primary-600 rounded-full mt-2 flex-shrink-0"></div>
                     <span className="text-gray-700 dark:text-gray-300">
@@ -457,7 +532,7 @@ const JobDetail = () => {
                 Benefits & Perks
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {job.benefits.map((benefit, index) => (
+                {(job.benefits || []).map((benefit, index) => (
                   <div
                     key={index}
                     className="flex items-center space-x-3 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-800/50"
@@ -554,7 +629,7 @@ const JobDetail = () => {
                     }}
                   />
                   <div className="w-16 h-16 bg-gradient-to-br from-primary-100 to-purple-100 dark:from-primary-900/30 dark:to-purple-900/30 rounded-xl flex items-center justify-center text-2xl font-bold text-primary-600 dark:text-primary-400 hidden">
-                    {job.company.charAt(0)}
+                    {(job.company || "").charAt(0)}
                   </div>
                 </div>
                 <h4 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
@@ -591,7 +666,7 @@ const JobDetail = () => {
                 </div>
               </div>
               <Link
-                to={`/companies/${job.company
+                to={`/companies/${(job.company || "")
                   .toLowerCase()
                   .replace(/\s+/g, "-")}`}
                 className="w-full mt-6 px-6 py-3 border-2 border-primary-600 text-primary-600 dark:text-primary-400 rounded-xl font-semibold hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors text-center block"

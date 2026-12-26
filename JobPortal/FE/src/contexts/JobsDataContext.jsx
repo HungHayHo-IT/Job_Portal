@@ -13,11 +13,21 @@ const JobsDataContext = createContext();
 // Cache duration in milliseconds (5 minutes)
 const CACHE_DURATION = 5 * 60 * 1000;
 
-export const useJobsData = () => {
+// Chỉ tự động tải /companies/public khi có màn hình thật sự cần danh sách toàn bộ job (lazy-load),
+// tránh kéo 1 MB dữ liệu khi người dùng mở trực tiếp /jobs hoặc /jobs/:id.
+export const useJobsData = ({ autoLoad = true } = {}) => {
   const context = useContext(JobsDataContext);
   if (!context) {
     throw new Error("useJobsData must be used within a JobsDataProvider");
   }
+  const { ensureLoaded } = context;
+
+  useEffect(() => {
+    if (autoLoad) {
+      ensureLoaded();
+    }
+  }, [autoLoad, ensureLoaded]);
+
   return context;
 };
 
@@ -26,50 +36,46 @@ export const JobsDataProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastFetchTime, setLastFetchTime] = useState(null);
+  const lastFetchTimeRef = useRef(null);
   const isFetchingRef = useRef(false);
 
-  const loadJobs = useCallback(
-    async (force = false) => {
-      // Prevent multiple simultaneous fetches
-      if (isFetchingRef.current) {
-        return;
-      }
+  const loadJobs = useCallback(async (force = false) => {
+    // Prevent multiple simultaneous fetches
+    if (isFetchingRef.current) {
+      return;
+    }
 
-      // Check cache validity
-      const now = Date.now();
-      const cacheValid = lastFetchTime && now - lastFetchTime < CACHE_DURATION;
+    // Check cache validity
+    const now = Date.now();
+    const cacheValid =
+      lastFetchTimeRef.current && now - lastFetchTimeRef.current < CACHE_DURATION;
 
-      if (!force && cacheValid) {
-        return;
-      }
+    if (!force && cacheValid) {
+      return;
+    }
 
-      try {
-        isFetchingRef.current = true;
-        setLoading(true);
-        const data = await fetchAllJobs();
-        setJobs(data);
-        setLastFetchTime(Date.now());
-        setError(null);
-      } catch (err) {
-        console.error("[JobsDataContext] Error loading jobs:", err);
-        setError("Failed to load jobs. Please try again later.");
-      } finally {
-        setLoading(false);
-        isFetchingRef.current = false;
-      }
-    },
-    [lastFetchTime]
-  );
+    try {
+      isFetchingRef.current = true;
+      setLoading(true);
+      const data = await fetchAllJobs();
+      const fetchedAt = Date.now();
+      setJobs(data);
+      lastFetchTimeRef.current = fetchedAt;
+      setLastFetchTime(fetchedAt);
+      setError(null);
+    } catch (err) {
+      console.error("[JobsDataContext] Error loading jobs:", err);
+      setError("Failed to load jobs. Please try again later.");
+    } finally {
+      setLoading(false);
+      isFetchingRef.current = false;
+    }
+  }, []);
 
-  // Initial load
-  useEffect(() => {
-    loadJobs();
-  }, [loadJobs]);
-
-  // Auto-refresh every 5 minutes if user is active
+  // Chỉ làm mới ngầm nếu dữ liệu đã từng được tải bởi màn hình cần dùng.
   useEffect(() => {
     const interval = setInterval(() => {
-      if (!document.hidden) {
+      if (!document.hidden && lastFetchTimeRef.current !== null) {
         loadJobs();
       }
     }, CACHE_DURATION);
@@ -77,10 +83,12 @@ export const JobsDataProvider = ({ children }) => {
     return () => clearInterval(interval);
   }, [loadJobs]);
 
-  // Refresh on window focus (when user returns to tab)
+  // Chỉ làm mới khi quay lại tab nếu dữ liệu đã từng được tải.
   useEffect(() => {
     const handleFocus = () => {
-      loadJobs();
+      if (lastFetchTimeRef.current !== null) {
+        loadJobs();
+      }
     };
 
     window.addEventListener("focus", handleFocus);
@@ -136,6 +144,7 @@ export const JobsDataProvider = ({ children }) => {
     getJobsByCompany,
     getJobsByCategory,
     refetch: loadJobs,
+    ensureLoaded: loadJobs,
     forceRefresh,
     updateJobApplicationsCount,
     getCacheAge,
