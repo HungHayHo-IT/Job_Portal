@@ -16,6 +16,7 @@ import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,8 +47,11 @@ public class JobServiceImpl implements IJobService {
 
 
 
+    // Xóa cache public-companies và jobs sau khi đổi trạng thái thành công để trang công khai không trả dữ liệu cũ.
+    // Mặc định beforeInvocation = false nên nếu hàm ném lỗi (400/403/404) thì cache vẫn giữ nguyên.
     @Transactional
     @Override
+    @CacheEvict(cacheNames = {"public-companies", "jobs"}, allEntries = true)
     public JobDto updateJobStatus(Long jobId, String status, String employerEmail) {
         if (status == null || (!"ACTIVE".equals(status) && !"CLOSED".equals(status) && !"DRAFT".equals(status))) {
             throw new BadRequestException("Invalid status. Must be ACTIVE, CLOSED, or DRAFT");
@@ -64,8 +68,10 @@ public class JobServiceImpl implements IJobService {
 
 
 
+    // Xóa cache public-companies và jobs ngay khi tạo job mới thành công (không xóa nếu bị lỗi phân quyền/validate).
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {"public-companies", "jobs"}, allEntries = true)
     public JobDto createJob(JobDto jobDto, String employerEmail) {
         JobPortalUser employer = requireEmployerWithCompany(employerEmail);
         Job job = jobMapper.tranformDtoToEntity(jobDto);
