@@ -124,3 +124,36 @@ export const updateApplicationStatus = async (
     throw error;
   }
 };
+
+export const getJobSeekerApplicationTimeline = async (
+  applicationId,
+  signal
+) => {
+  try {
+    const response = await httpClient.get(
+      API_ENDPOINTS.JOB_SEEKER_APPLICATION_TIMELINE(applicationId),
+      { signal }
+    );
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {
+      console.error("Error fetching job seeker application timeline:", error);
+    }
+    throw error;
+  }
+};
+
+export const getEmployerApplicationTimeline = async (applicationId, signal) => {
+  try {
+    const response = await httpClient.get(
+      API_ENDPOINTS.EMPLOYER_APPLICATION_TIMELINE(applicationId),
+      { signal }
+    );
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {
+      console.error("Error fetching employer application timeline:", error);
+    }
+    throw error;
+  }
+};
