@@ -2,6 +2,9 @@ package com.example.BE.service;
 import com.example.BE.constants.ApplicationConstants;
 import com.example.BE.dto.*;
 import com.example.BE.entity.*;
+import com.example.BE.exception.ApiExceptions.BadRequestException;
+import com.example.BE.exception.ApiExceptions.ConflictException;
+import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.repository.*;
 import com.example.BE.user.mapper.UserMapper;
 import com.example.BE.user.service.impl.UserServiceImpl;
@@ -14,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,6 +67,7 @@ class UserServiceImplTest {
         job = new Job();
         job.setId(1L);
         job.setApplicationsCount(0);
+        job.setStatus(ApplicationConstants.ACTIVE_STATUS);
 
         user = new JobPortalUser();
         user.setId(1L);
@@ -359,5 +364,121 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(1, result.size());
+    }
+
+    @Test
+    void applyForJobAlreadyAppliedThrowsConflict() {
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+        when(jobApplicationRepository.existsByUserIdAndJobId(1L, 1L)).thenReturn(true);
+
+        assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
+        verify(jobApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void applyForClosedJobThrowsConflict() {
+        job.setStatus("CLOSED");
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+
+        assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
+        verify(jobApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void applyForDraftJobThrowsConflict() {
+        job.setStatus("DRAFT");
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+
+        assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
+        verify(jobApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void applyForExpiredJobThrowsConflict() {
+        job.setApplicationDeadline(Instant.now().minusSeconds(60));
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+
+        assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
+        verify(jobApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void applyForActiveJobWithFutureDeadlineSucceeds() {
+        job.setApplicationDeadline(Instant.now().plusSeconds(3600));
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
+        JobApplication application = new JobApplication();
+        JobApplicationDto dto = mock(JobApplicationDto.class);
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+        when(jobApplicationRepository.existsByUserIdAndJobId(1L, 1L)).thenReturn(false);
+        when(jobApplicationRepository.save(any())).thenReturn(application);
+        when(userMapper.mapToJobApplicationDto(application)).thenReturn(dto);
+
+        JobApplicationDto result = userService.applyForJob(user.getEmail(), request);
+
+        assertEquals(dto, result);
+        assertEquals(1, job.getApplicationsCount());
+    }
+
+    @Test
+    void applyForMissingJobThrowsNotFound() {
+        ApplyJobRequestDto request = new ApplyJobRequestDto(999L, "I am interested");
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> userService.applyForJob(user.getEmail(), request));
+        verify(jobApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void applyForJobWithMissingUserThrowsNotFound() {
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
+        when(jobPortalUserRepository.findJobPortalUserByEmail("missing@gmail.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> userService.applyForJob("missing@gmail.com", request));
+        verify(jobApplicationRepository, never()).save(any());
+    }
+
+    @Test
+    void elevateAdminToEmployerThrowsBadRequest() {
+        Role adminRole = new Role();
+        adminRole.setName(ApplicationConstants.ROLE_ADMIN);
+        user.setRole(adminRole);
+        when(jobPortalUserRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(BadRequestException.class, () -> userService.elevateToEmployer(1L));
+    }
+
+    @Test
+    void assignMissingCompanyThrowsNotFound() {
+        when(jobPortalUserRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(companyRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> userService.assignCompanyToEmployer(1L, 999L));
+    }
+
+    @Test
+    void withdrawApplicationNotAppliedThrowsNotFound() {
+        when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(jobApplicationRepository.existsByUserIdAndJobId(1L, 1L)).thenReturn(false);
+
+        assertThrows(ResourceNotFoundException.class, () -> userService.withdrawApplication(user.getEmail(), 1L));
+        verify(jobApplicationRepository, never()).deleteByUserIdAndJobId(anyLong(), anyLong());
     }
 }

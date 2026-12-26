@@ -7,17 +7,15 @@ import com.example.BE.dto.UpdateJobApplicationDto;
 import com.example.BE.entity.Job;
 import com.example.BE.entity.JobApplication;
 import com.example.BE.entity.JobPortalUser;
+import com.example.BE.exception.ApiExceptions.BadRequestException;
+import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
+import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.IJobService;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
-import com.example.BE.security.util.ApplicationUtility;
-import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,12 +36,7 @@ public class JobServiceImpl implements IJobService {
 
     @Override
     public List<JobDto> getEmployerJobs(String employerEmail) {
-        JobPortalUser employer = userRepository.findJobPortalUserByEmail(employerEmail)
-                .orElseThrow(() -> new RuntimeException("Employer not found"));
-
-        if (employer.getCompany() == null) {
-            throw new RuntimeException("Employer does not have a company assigned");
-        }
+        JobPortalUser employer = requireEmployerWithCompany(employerEmail);
 
         List<Job> jobs = employer.getCompany().getJobs();
         return jobs.stream()
@@ -56,18 +49,15 @@ public class JobServiceImpl implements IJobService {
     @Transactional
     @Override
     public JobDto updateJobStatus(Long jobId, String status, String employerEmail) {
-        // Validate status
-        if (!status.equals("ACTIVE") && !status.equals("CLOSED") && !status.equals("DRAFT")) {
-            throw new RuntimeException("Invalid status. Must be ACTIVE, CLOSED, or DRAFT");
+        if (status == null || (!"ACTIVE".equals(status) && !"CLOSED".equals(status) && !"DRAFT".equals(status))) {
+            throw new BadRequestException("Invalid status. Must be ACTIVE, CLOSED, or DRAFT");
         }
-        JobPortalUser employer = userRepository.findJobPortalUserByEmail(employerEmail)
-                .orElseThrow(() -> new RuntimeException("Employer not found"));
-
-        if (employer.getCompany() == null) {
-            throw new RuntimeException("Employer does not have a company assigned");
+        JobPortalUser employer = requireEmployerWithCompany(employerEmail);
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job not found: " + jobId));
+        if (job.getCompany() == null || !employer.getCompany().getId().equals(job.getCompany().getId())) {
+            throw new ForbiddenOperationException("You do not have permission to update this job");
         }
-        Job job = employer.getCompany().getJobs().stream().filter(j -> j.getId().equals(jobId)).findFirst()
-                .orElseThrow(() -> new RuntimeException("Job not found"));
         job.setStatus(status);
         return jobMapper.transformJobToDto(job);
     }
@@ -77,12 +67,7 @@ public class JobServiceImpl implements IJobService {
     @Override
     @Transactional
     public JobDto createJob(JobDto jobDto, String employerEmail) {
-        // Validate employer and get their company
-        JobPortalUser employer = userRepository.findJobPortalUserByEmail(employerEmail)
-                .orElseThrow(() -> new RuntimeException("Employer not found"));
-        if (employer.getCompany() == null) {
-            throw new RuntimeException("Employer does not have a company assigned. Please contact admin.");
-        }
+        JobPortalUser employer = requireEmployerWithCompany(employerEmail);
         Job job = jobMapper.tranformDtoToEntity(jobDto);
         job.setPostedDate(Instant.now());
         job.setApplicationsCount(0);
@@ -93,8 +78,25 @@ public class JobServiceImpl implements IJobService {
     }
 
 
+    // Lấy Employer đã gắn công ty; thiếu tài khoản trả 404, chưa gắn công ty trả 403.
+    private JobPortalUser requireEmployerWithCompany(String employerEmail) {
+        JobPortalUser employer = userRepository.findJobPortalUserByEmail(employerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Employer not found"));
+        if (employer.getCompany() == null || employer.getCompany().getId() == null) {
+            throw new ForbiddenOperationException("Employer does not have a company assigned");
+        }
+        return employer;
+    }
+
     @Override
-    public List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId) {
+    public List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId, String employerEmail) {
+        Long employerCompanyId = requireEmployerWithCompany(employerEmail).getCompany().getId();
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job not found: " + jobId));
+        // Chặn BOLA/IDOR: chỉ cho phép xem ứng viên của job thuộc công ty mình.
+        if (job.getCompany() == null || !employerCompanyId.equals(job.getCompany().getId())) {
+            throw new ForbiddenOperationException("You do not have permission to view applications for this job");
+        }
         List<JobApplication> applications = jobApplicationRepository.findByJobIdOrderByAppliedAtAsc(jobId);
         return applications.stream()
                 .map(jobApplication -> jobMapper.mapToJobApplicationDto(jobApplication))
@@ -104,9 +106,19 @@ public class JobServiceImpl implements IJobService {
 
     @Transactional
     @Override
-    public boolean updateJobApplication(UpdateJobApplicationDto dto) {
+    public boolean updateJobApplication(UpdateJobApplicationDto dto, String employerEmail) {
+        Long employerCompanyId = requireEmployerWithCompany(employerEmail).getCompany().getId();
+        // Tải kèm job và company trước khi update để tránh implicit join trong JPQL UPDATE.
+        JobApplication application = jobApplicationRepository.findByIdWithJobAndCompany(dto.applicationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Job application not found: " + dto.applicationId()));
+        // Chặn BOLA/IDOR: không cho phép sửa trạng thái/ghi chú đơn thuộc công ty khác.
+        if (application.getJob() == null
+                || application.getJob().getCompany() == null
+                || !employerCompanyId.equals(application.getJob().getCompany().getId())) {
+            throw new ForbiddenOperationException("You do not have permission to update this job application");
+        }
         int updatedRows = jobApplicationRepository.updateStatusAndNotesById(
-                dto.status().name(), dto.notes(),dto.applicationId(), ApplicationUtility.getLoggedInUser());
+                dto.status().name(), dto.notes(), dto.applicationId(), employerEmail);
         return updatedRows > 0;
     }
 

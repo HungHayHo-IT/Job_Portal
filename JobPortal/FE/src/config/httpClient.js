@@ -1,25 +1,16 @@
 import axios from "axios";
-import Cookies from "js-cookie";
 import { API_BASE_URL } from "./api";
-
-/**
- * Default API Accept Header
- * This value is used for the Accept header in all API requests
- * Follows the vendor-specific media type format: application/vnd.eazyapp+json;v=1.0
- * Developers can override this in individual requests if needed
- */
-export const DEFAULT_ACCEPT_HEADER = "application/vnd.eazyapp+json;v=1.0";
 
 /**
  * Create axios instance with default configuration
  */
+// Dùng Bearer JWT thuần trong header, bỏ withCredentials và pre-flight CSRF để tránh lỗi cookie cross-domain.
 const httpClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",
   },
-  withCredentials: true, // Required for CSRF cookie handling
 });
 
 /**
@@ -36,7 +27,11 @@ const PUBLIC_ENDPOINTS = [
 /**
  * Check if the request URL is a public endpoint
  */
+// Tránh gắn token cũ/hỏng lên các API công khai.
 const isPublicEndpoint = (url) => {
+  if (!url) {
+    return false;
+  }
   return PUBLIC_ENDPOINTS.some((endpoint) => {
     return (
       url === endpoint ||
@@ -46,64 +41,18 @@ const isPublicEndpoint = (url) => {
   });
 };
 
-// Biến lưu trữ CSRF Token trong bộ nhớ tạm để tái sử dụng
-let cachedCsrfToken = null;
-
 /**
  * Request Interceptor
- * Automatically adds Accept header and handles CSRF token for non-safe HTTP methods
+ * Automatically adds Bearer token for non-public endpoints
  */
 httpClient.interceptors.request.use(
-  async (config) => {
-    config.headers.Accept = DEFAULT_ACCEPT_HEADER;
-
-    // Add authentication token for non-public endpoints
+  (config) => {
+    // Tự động gắn Bearer token từ localStorage cho các request cần xác thực.
     if (!isPublicEndpoint(config.url)) {
       const token = localStorage.getItem("authToken");
       if (token) {
         config.headers["Authorization"] = `Bearer ${token}`;
       }
-    }
-
-    // Handle CSRF token for non-safe HTTP methods
-    const safeMethods = ["GET", "HEAD", "OPTIONS"];
-    if (!safeMethods.includes(config.method.toUpperCase())) {
-      // Ưu tiên đọc từ cookie (chạy local) hoặc từ biến cache (khi deploy cross-domain)
-      let csrfToken = Cookies.get("XSRF-TOKEN") || cachedCsrfToken;
-
-      // Nếu không có, tiến hành gọi API để lấy
-      if (!csrfToken) {
-        try {
-          const response = await axios.get(
-            `${API_BASE_URL}/csrf-token/public`,
-            {
-              withCredentials: true,
-            }
-          );
-
-          // Lấy token trực tiếp từ response body thay vì cố gắng đọc lại Cookie
-          csrfToken = response.data.token;
-
-          // Lưu token vào cache để sử dụng cho các request sau
-          cachedCsrfToken = csrfToken;
-
-          if (!csrfToken) {
-            throw new Error("Failed to retrieve CSRF token from API response");
-          }
-        } catch (error) {
-          if (error.response && error.response.status === 404) {
-            console.warn(
-              "[CSRF Token] Endpoint not found (404), continuing without CSRF token"
-            );
-          } else {
-            console.error("[CSRF Token Error]", error);
-            return Promise.reject(error);
-          }
-        }
-      }
-
-      // Add CSRF token to request header
-      config.headers["X-XSRF-TOKEN"] = csrfToken;
     }
 
     return config;
@@ -131,6 +80,7 @@ httpClient.interceptors.response.use(
       });
 
       switch (error.response.status) {
+        // 401: xóa session local và chuyển về trang đăng nhập (trừ khi đang ở /login hoặc gọi API login).
         case 401: {
           const isLoginRequest = error.config.url.includes("/auth/login");
           const isOnLoginPage = window.location.pathname === "/login";
@@ -167,39 +117,5 @@ httpClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
-
-/**
- * Helper function to make requests with custom API version
- */
-export const withApiVersion = (version) => {
-  const acceptHeader = `application/vnd.eazyapp+json;v=${version}`;
-  return {
-    get: (url, config = {}) =>
-      httpClient.get(url, {
-        ...config,
-        headers: { ...config.headers, Accept: acceptHeader },
-      }),
-    post: (url, data, config = {}) =>
-      httpClient.post(url, data, {
-        ...config,
-        headers: { ...config.headers, Accept: acceptHeader },
-      }),
-    put: (url, data, config = {}) =>
-      httpClient.put(url, data, {
-        ...config,
-        headers: { ...config.headers, Accept: acceptHeader },
-      }),
-    patch: (url, data, config = {}) =>
-      httpClient.patch(url, data, {
-        ...config,
-        headers: { ...config.headers, Accept: acceptHeader },
-      }),
-    delete: (url, config = {}) =>
-      httpClient.delete(url, {
-        ...config,
-        headers: { ...config.headers, Accept: acceptHeader },
-      }),
-  };
-};
 
 export default httpClient;

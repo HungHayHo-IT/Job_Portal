@@ -27,10 +27,10 @@ public class LoginSuccessAuditAspect {
             return;
         }
         // Only log if login is really successful
-        if (loginResponse.user() != null) {
-            String username = loginResponse.user().getEmail(); // or username
-            String role = loginResponse.user().getRole();
-            log.info("✅ LOGIN SUCCESS | User: {} | Role: {}", username, role);
+        if (loginResponse.userDto() != null) {
+            String username = loginResponse.userDto().getEmail(); // or username
+            String role = loginResponse.userDto().getRole();
+            log.info("LOGIN SUCCESS | User: {} | Role: {}", username, role);
         }
     }
 

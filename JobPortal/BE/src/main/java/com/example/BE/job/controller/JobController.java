@@ -4,7 +4,6 @@ import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
 import com.example.BE.dto.UpdateJobApplicationDto;
 import com.example.BE.job.service.IJobService;
-import jakarta.validation.Path;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -54,15 +53,17 @@ public class JobController {
 
     @GetMapping("/applications/{jobId}/employer")
     public ResponseEntity<List<JobApplicationDto>> getApplicationsByJobForEmployer(
-            @PathVariable Long jobId) {
-        List<JobApplicationDto> applications = jobService.getApplicationsByJobForEmployer(jobId);
+            @PathVariable Long jobId,
+            Authentication authentication) {
+        List<JobApplicationDto> applications = jobService.getApplicationsByJobForEmployer(jobId, authentication.getName());
         return ResponseEntity.ok(applications);
     }
 
     @PatchMapping("/applications/employer")
     public ResponseEntity<String> updateJobApplication(
-            @RequestBody @Valid UpdateJobApplicationDto updateJobApplicationDto) {
-        boolean isUpdated = jobService.updateJobApplication(updateJobApplicationDto);
+            @RequestBody @Valid UpdateJobApplicationDto updateJobApplicationDto,
+            Authentication authentication) {
+        boolean isUpdated = jobService.updateJobApplication(updateJobApplicationDto, authentication.getName());
         if(!isUpdated) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Failed to update application");
         }

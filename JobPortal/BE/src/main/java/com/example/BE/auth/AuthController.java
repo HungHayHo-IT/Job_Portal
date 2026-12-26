@@ -2,7 +2,7 @@ package com.example.BE.auth;
 
 import com.example.BE.constants.ApplicationConstants;
 import com.example.BE.dto.LoginRequestDto;
-import com.example.BE.dto.LoginResponeDto;
+import com.example.BE.dto.LoginResponseDto;
 import com.example.BE.dto.RegisterRequestDto;
 import com.example.BE.dto.UserDto;
 import com.example.BE.entity.JobPortalUser;
@@ -24,10 +24,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -40,7 +36,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
 
     @PostMapping("/login/public")
-    public ResponseEntity<LoginResponeDto> apiLogin(@RequestBody LoginRequestDto loginRequestDto){
+    public ResponseEntity<LoginResponseDto> apiLogin(@RequestBody LoginRequestDto loginRequestDto){
         try {
             // Bước 1: Trích xuất thông tin người dùng gửi lên từ DTO
             String username = loginRequestDto.username();
@@ -63,7 +59,7 @@ public class AuthController {
             userDto.setUserId(loggedInUser.getId());
 
             return ResponseEntity.status(HttpStatus.OK)
-                    .body(new LoginResponeDto(HttpStatus.OK.getReasonPhrase(),
+                    .body(new LoginResponseDto(HttpStatus.OK.getReasonPhrase(),
                             userDto, jwtToken));
         } catch (BadCredentialsException ex) {
             return buildErrorResponse(HttpStatus.UNAUTHORIZED,
@@ -94,8 +90,8 @@ public class AuthController {
 
 
 
-    public ResponseEntity<LoginResponeDto> buildErrorResponse(HttpStatus status , String message){
+    public ResponseEntity<LoginResponseDto> buildErrorResponse(HttpStatus status , String message){
         return ResponseEntity.status(status)
-                .body(new LoginResponeDto(message,null,null));
+                .body(new LoginResponseDto(message,null,null));
     }
 }

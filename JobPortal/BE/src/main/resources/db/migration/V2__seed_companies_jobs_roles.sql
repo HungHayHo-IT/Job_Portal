@@ -9071,3 +9071,8 @@ VALUES ('ROLE_EMPLOYER', CURRENT_TIMESTAMP, 'DBA');
 
 INSERT INTO roles (name, created_at, created_by)
 VALUES ('ROLE_ADMIN', CURRENT_TIMESTAMP, 'DBA');
+
+-- Dời hạn nộp hồ sơ các job mẫu sang tương lai tương đối để ứng viên luôn apply thử được.
+UPDATE jobs
+SET application_deadline = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL (30 + (id % 60)) DAY)
+WHERE id > 0 AND status = 'ACTIVE' AND application_deadline < CURRENT_TIMESTAMP;
