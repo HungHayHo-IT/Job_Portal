@@ -18,8 +18,7 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
     List<OutboxEvent> findByStatusAndNextRetryAtLessThanEqualOrderByNextRetryAtAscIdAsc(
             OutboxEvent.Status status,
             Instant now,
-            Pageable pageable
-    );
+            Pageable pageable);
 
     long countByStatus(OutboxEvent.Status status);
 
@@ -31,6 +30,5 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
             @Param("id") Long id,
             @Param("pending") OutboxEvent.Status pending,
             @Param("processing") OutboxEvent.Status processing,
-            @Param("now") Instant now
-    );
+            @Param("now") Instant now);
 }

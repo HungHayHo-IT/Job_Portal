@@ -8,6 +8,9 @@ import java.util.List;
 @Configuration
 public class PathConfig {
 
+    protected PathConfig() {
+    }
+
     // Route mở không cần JWT; bắt buộc có dấu '/' đầu dòng để AntPathMatcher trong JwtTokenValidatorFilter khớp đúng.
     // Actuator chỉ mở health và info để tránh lộ endpoint nội bộ.
     @Bean(name = "publicPaths")
@@ -25,16 +28,14 @@ public class PathConfig {
                 "/webjars/**",
                 "/actuator/health",
                 "/actuator/health/**",
-                "/actuator/info"
-        );
+                "/actuator/info");
     }
 
     // Rule dự phòng: mọi API /api/** còn lại chưa khớp rule riêng đều bắt buộc đăng nhập.
     @Bean
     public static List<String> securePath() {
         return List.of(
-                "/api/**"
-        );
+                "/api/**");
     }
 
     // Route chỉ dành cho EMPLOYER; dùng {jobId} (không phải ${jobId}) để Spring Security khớp đúng path variable.
@@ -45,8 +46,7 @@ public class PathConfig {
                 "/api/v1/jobs/{jobId}/status/employer",
                 "/api/v1/jobs/applications/{jobId}/employer",
                 "/api/v1/jobs/applications/{applicationId}/timeline/employer",
-                "/api/v1/jobs/applications/employer"
-        );
+                "/api/v1/jobs/applications/employer");
     }
 
     // Route chỉ dành cho JOB_SEEKER; dùng {jobId} để khớp đúng path variable và bỏ các path trùng lặp.
@@ -60,8 +60,7 @@ public class PathConfig {
                 "/api/v1/users/saved-jobs/{jobId}/jobseeker",
                 "/api/v1/users/job-applications/jobseeker",
                 "/api/v1/users/job-applications/{applicationId}/timeline/jobseeker",
-                "/api/v1/users/job-applications/{jobId}/jobseeker"
-        );
+                "/api/v1/users/job-applications/{jobId}/jobseeker");
     }
 
     // Route chỉ dành cho ADMIN; dùng {id}/{userId}/{companyId} chuẩn Spring và khóa thêm endpoint tìm user theo email.
@@ -76,7 +75,6 @@ public class PathConfig {
                 "/api/v1/contacts/admin",
                 "/api/v1/users/search/admin",
                 "/api/v1/users/{userId}/role/employer/admin",
-                "/api/v1/users/{userId}/company/{companyId}/admin"
-        );
+                "/api/v1/users/{userId}/company/{companyId}/admin");
     }
 }

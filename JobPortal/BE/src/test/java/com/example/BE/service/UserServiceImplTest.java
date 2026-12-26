@@ -1,4 +1,5 @@
 package com.example.BE.service;
+
 import com.example.BE.constants.ApplicationConstants;
 import com.example.BE.dto.*;
 import com.example.BE.entity.*;
@@ -154,11 +155,9 @@ class UserServiceImplTest {
 
         ProfileDto dto = mock(ProfileDto.class);
 
-        MultipartFile picture =
-                new MockMultipartFile("file", "pic.jpg", "image/jpeg", "abc".getBytes());
+        MultipartFile picture = new MockMultipartFile("file", "pic.jpg", "image/jpeg", "abc".getBytes());
 
-        MultipartFile resume =
-                new MockMultipartFile("file", "cv.pdf", "application/pdf", "xyz".getBytes());
+        MultipartFile resume = new MockMultipartFile("file", "cv.pdf", "application/pdf", "xyz".getBytes());
 
         when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
@@ -175,8 +174,7 @@ class UserServiceImplTest {
                 user.getEmail(),
                 profileJson,
                 picture,
-                resume
-        );
+                resume);
 
         // Assert
         assertEquals(dto, result);
@@ -301,8 +299,7 @@ class UserServiceImplTest {
     @Test
     void testApplyForJob() {
         // Arrange
-        ApplyJobRequestDto request =
-                new ApplyJobRequestDto(1L, "I am interested");
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
 
         JobApplication application = new JobApplication();
 
@@ -321,8 +318,7 @@ class UserServiceImplTest {
         when(userMapper.mapToJobApplicationDto(application)).thenReturn(dto);
 
         // Act
-        JobApplicationDto result =
-                userService.applyForJob(user.getEmail(), request);
+        JobApplicationDto result = userService.applyForJob(user.getEmail(), request);
 
         // Assert
         assertEquals(dto, result);
@@ -370,8 +366,7 @@ class UserServiceImplTest {
         when(userMapper.mapToJobApplicationDto(application)).thenReturn(dto);
 
         // Act
-        List<JobApplicationDto> result =
-                userService.getJobSeekerApplications(user.getEmail());
+        List<JobApplicationDto> result = userService.getJobSeekerApplications(user.getEmail());
 
         // Assert
         assertEquals(1, result.size());

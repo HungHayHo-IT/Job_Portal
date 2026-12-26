@@ -37,8 +37,7 @@ public class OutboxService {
             String companyName,
             String fromStatus,
             String toStatus,
-            String note
-    ) {
+            String note) {
     }
 
     // Propagation.MANDATORY bắt buộc caller phải mở transaction trước để đảm bảo rollback cả 3 bảng nếu có lỗi.
@@ -60,8 +59,7 @@ public class OutboxService {
                 EVENT_APPLICATION_SUBMITTED,
                 null,
                 ApplicationConstants.PENDING,
-                "Application submitted"
-        );
+                "Application submitted");
         saveOutboxEvent(EVENT_APPLICATION_SUBMITTED, application.getId(), idempotencyKey, payload);
     }
 
@@ -71,8 +69,7 @@ public class OutboxService {
             String fromStatus,
             String toStatus,
             String note,
-            String changedBy
-    ) {
+            String changedBy) {
         ApplicationStatusHistory history = new ApplicationStatusHistory();
         history.setApplication(application);
         history.setFromStatus(fromStatus);
@@ -83,14 +80,14 @@ public class OutboxService {
         ApplicationStatusHistory savedHistory = statusHistoryRepository.save(history);
 
         // Dùng historyId trong idempotency_key để mỗi lần đổi trạng thái sinh đúng 1 sự kiện duy nhất.
-        String idempotencyKey = EVENT_APPLICATION_STATUS_UPDATED + ":" + application.getId() + ":" + savedHistory.getId();
+        String idempotencyKey = EVENT_APPLICATION_STATUS_UPDATED + ":" + application.getId() + ":"
+                + savedHistory.getId();
         ApplicationEmailPayload payload = buildPayload(
                 application,
                 EVENT_APPLICATION_STATUS_UPDATED,
                 fromStatus,
                 toStatus,
-                note
-        );
+                note);
         saveOutboxEvent(EVENT_APPLICATION_STATUS_UPDATED, application.getId(), idempotencyKey, payload);
     }
 
@@ -99,8 +96,7 @@ public class OutboxService {
             String eventType,
             String fromStatus,
             String toStatus,
-            String note
-    ) {
+            String note) {
         String companyName = (application.getJob() != null && application.getJob().getCompany() != null)
                 ? application.getJob().getCompany().getName()
                 : "";
@@ -114,16 +110,14 @@ public class OutboxService {
                 companyName,
                 fromStatus,
                 toStatus,
-                note
-        );
+                note);
     }
 
     private void saveOutboxEvent(
             String eventType,
             Long aggregateId,
             String idempotencyKey,
-            ApplicationEmailPayload payload
-    ) {
+            ApplicationEmailPayload payload) {
         OutboxEvent event = new OutboxEvent();
         event.setEventType(eventType);
         event.setAggregateId(aggregateId);

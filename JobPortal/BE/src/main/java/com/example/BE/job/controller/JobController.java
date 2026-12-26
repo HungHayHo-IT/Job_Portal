@@ -35,8 +35,7 @@ public class JobController {
             @RequestParam(required = false) Boolean remote,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "recent") String sort
-    ) {
+            @RequestParam(defaultValue = "recent") String sort) {
         PageResponseDto<JobDto> result = jobService.searchPublicJobs(
                 q, location, category, experienceLevel, workType, salaryMin, remote, page, size, sort);
         return ResponseEntity.ok(result);
@@ -83,7 +82,8 @@ public class JobController {
     public ResponseEntity<List<JobApplicationDto>> getApplicationsByJobForEmployer(
             @PathVariable Long jobId,
             Authentication authentication) {
-        List<JobApplicationDto> applications = jobService.getApplicationsByJobForEmployer(jobId, authentication.getName());
+        List<JobApplicationDto> applications = jobService.getApplicationsByJobForEmployer(jobId,
+                authentication.getName());
         return ResponseEntity.ok(applications);
     }
 
@@ -92,7 +92,7 @@ public class JobController {
             @RequestBody @Valid UpdateJobApplicationDto updateJobApplicationDto,
             Authentication authentication) {
         boolean isUpdated = jobService.updateJobApplication(updateJobApplicationDto, authentication.getName());
-        if(!isUpdated) {
+        if (!isUpdated) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Failed to update application");
         }
         return ResponseEntity.ok("Application updated successfully");
@@ -103,11 +103,9 @@ public class JobController {
     public ResponseEntity<List<ApplicationStatusHistoryDto>> getApplicationTimelineForEmployer(
             @PathVariable Long applicationId,
             Authentication authentication) {
-        List<ApplicationStatusHistoryDto> timeline =
-                jobService.getApplicationTimelineForEmployer(applicationId, authentication.getName());
+        List<ApplicationStatusHistoryDto> timeline = jobService.getApplicationTimelineForEmployer(applicationId,
+                authentication.getName());
         return ResponseEntity.ok(timeline);
     }
-
-
 
 }

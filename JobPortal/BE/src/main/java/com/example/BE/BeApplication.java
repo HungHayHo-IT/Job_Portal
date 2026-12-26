@@ -11,8 +11,11 @@ import org.springframework.cache.annotation.EnableCaching;
 @EnableConfigurationProperties(value = {CorsProperties.class})
 public class BeApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(BeApplication.class, args);
-	}
+    protected BeApplication() {
+    }
+
+    public static void main(String[] args) {
+        SpringApplication.run(BeApplication.class, args);
+    }
 
 }

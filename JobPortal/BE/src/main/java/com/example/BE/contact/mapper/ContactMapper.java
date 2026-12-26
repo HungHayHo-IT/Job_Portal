@@ -10,9 +10,9 @@ import java.time.Instant;
 
 @Component
 public class ContactMapper {
-    public Contact transformToEntity(ContactRequestDto contactRequestDto){
+    public Contact transformToEntity(ContactRequestDto contactRequestDto) {
         Contact contact = new Contact();
-        BeanUtils.copyProperties(contactRequestDto,contact);
+        BeanUtils.copyProperties(contactRequestDto, contact);
         contact.setCreatedAt(Instant.now());
         contact.setCreatedBy("System");
         contact.setStatus("NEW");

@@ -8,13 +8,14 @@ import java.util.List;
 
 public interface IContactService {
 
-    public boolean saveContact(ContactRequestDto contactRequestDto);
+    boolean saveContact(ContactRequestDto contactRequestDto);
 
     List<ContactResponseDto> fetchNewContactMsgs();
 
-    List<ContactResponseDto> fetchNewContactMsgsWithSort(String sortBy , String sortDir);
+    List<ContactResponseDto> fetchNewContactMsgsWithSort(String sortBy, String sortDir);
 
-    Page<ContactResponseDto> fetchNewContactMsgsWithPaginationAndSort(int pageNumber, int pageSize, String sortBy, String sortDir);
+    Page<ContactResponseDto> fetchNewContactMsgsWithPaginationAndSort(int pageNumber, int pageSize, String sortBy,
+            String sortDir);
 
     boolean closeContactMsg(Long id, String status);
 }

@@ -22,8 +22,7 @@ public class BrevoEmailSender implements EmailSender {
             String apiUrl,
             String apiKey,
             String senderEmail,
-            String senderName
-    ) {
+            String senderName) {
         // Giữ nguyên RequestFactory từ builder để OutboxConfig gắn timeout và test gắn MockRestServiceServer được.
         this.restClient = restClientBuilder.build();
         this.apiUrl = apiUrl;
@@ -44,8 +43,7 @@ public class BrevoEmailSender implements EmailSender {
                 "sender", Map.of("name", senderName, "email", senderEmail),
                 "to", List.of(Map.of("email", message.toEmail(), "name", safeRecipientName)),
                 "subject", message.subject(),
-                "textContent", message.textContent()
-        );
+                "textContent", message.textContent());
         try {
             restClient.post()
                     .uri(apiUrl)

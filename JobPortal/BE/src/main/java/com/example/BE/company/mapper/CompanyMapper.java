@@ -19,18 +19,17 @@ public class CompanyMapper {
         return new CompanyDto(company.getId(), company.getName(), company.getLogo(),
                 company.getIndustry(), company.getSize(), company.getRating(),
                 company.getLocations(), company.getFounded(), company.getDescription(),
-                company.getEmployees(), company.getWebsite(), company.getCreatedAt(),jobDtos);
+                company.getEmployees(), company.getWebsite(), company.getCreatedAt(), jobDtos);
     }
     public CompanyDto transformToDto(Company company) {
         List<JobDto> listJob = company.getJobs().stream().map(
-                job -> transFormJobToDto(job)
-        ).collect(Collectors.toList());
+                job -> transFormJobToDto(job)).collect(Collectors.toList());
         return new CompanyDto(company.getId(), company.getName(), company.getLogo(),
                 company.getIndustry(), company.getSize(), company.getRating(),
                 company.getLocations(), company.getFounded(), company.getDescription(),
-                company.getEmployees(), company.getWebsite(), company.getCreatedAt(),listJob);
+                company.getEmployees(), company.getWebsite(), company.getCreatedAt(), listJob);
     }
-    public JobDto transFormJobToDto(Job job){
+    public JobDto transFormJobToDto(Job job) {
         return new JobDto(
                 job.getId(),
                 job.getTitle(),
@@ -55,14 +54,13 @@ public class CompanyMapper {
                 job.getFeatured(),
                 job.getUrgent(),
                 job.getRemote(),
-                job.getStatus()
-        );
+                job.getStatus());
     }
     public CompanyDto transformCompanyToDtoForAdmin(Company company) {
         return new CompanyDto(company.getId(), company.getName(), company.getLogo(),
                 company.getIndustry(), company.getSize(), company.getRating(),
                 company.getLocations(), company.getFounded(), company.getDescription(),
-                company.getEmployees(), company.getWebsite(), company.getCreatedAt(),null);
+                company.getEmployees(), company.getWebsite(), company.getCreatedAt(), null);
     }
 
     public Company transformCompanyDtoToEntity(CompanyDto companyDto) {

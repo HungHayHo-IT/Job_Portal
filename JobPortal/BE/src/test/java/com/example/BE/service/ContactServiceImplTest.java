@@ -77,14 +77,12 @@ class ContactServiceImplTest {
 
         when(contactRepository.findContactsByStatus(
                 eq(ApplicationConstants.NEW_MESSAGE),
-                any(Sort.class)
-        )).thenReturn(List.of(contact));
+                any(Sort.class))).thenReturn(List.of(contact));
 
         when(contactMapper.transformToDto(contact)).thenReturn(responseDto);
 
         // Act
-        List<ContactResponseDto> result =
-                contactService.fetchNewContactMsgsWithSort("createdAt", "desc");
+        List<ContactResponseDto> result = contactService.fetchNewContactMsgsWithSort("createdAt", "desc");
 
         // Assert
         assertEquals(1, result.size());
@@ -101,19 +99,16 @@ class ContactServiceImplTest {
 
         when(contactRepository.findContactsByStatus(
                 eq(ApplicationConstants.NEW_MESSAGE),
-                any(Pageable.class)
-        )).thenReturn(contactPage);
+                any(Pageable.class))).thenReturn(contactPage);
 
         when(contactMapper.transformToDto(contact)).thenReturn(responseDto);
 
         // Act
-        Page<ContactResponseDto> result =
-                contactService.fetchNewContactMsgsWithPaginationAndSort(
-                        0,
-                        10,
-                        "createdAt",
-                        "desc"
-                );
+        Page<ContactResponseDto> result = contactService.fetchNewContactMsgsWithPaginationAndSort(
+                0,
+                10,
+                "createdAt",
+                "desc");
 
         // Assert
         assertEquals(1, result.getContent().size());

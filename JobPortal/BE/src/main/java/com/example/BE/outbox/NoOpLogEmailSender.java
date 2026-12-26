@@ -8,7 +8,8 @@ public class NoOpLogEmailSender implements EmailSender {
 
     @Override
     public void send(EmailMessage message) {
-        log.info("NoOpLogEmailSender: bo qua gui email that (chua cau hinh BREVO_API_KEY) cho outbox eventId={}, eventType={}",
+        log.info(
+                "NoOpLogEmailSender: bo qua gui email that (chua cau hinh BREVO_API_KEY) cho outbox eventId={}, eventType={}",
                 message.eventId(), message.eventType());
     }
 }

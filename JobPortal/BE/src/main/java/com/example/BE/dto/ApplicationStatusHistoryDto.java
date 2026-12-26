@@ -11,8 +11,7 @@ public record ApplicationStatusHistoryDto(
         String toStatus,
         String note,
         String changedBy,
-        Instant createdAt
-) {
+        Instant createdAt) {
 
     // Truyền thẳng applicationId để tránh chạm vào proxy lazy của quan hệ application.
     public static ApplicationStatusHistoryDto from(ApplicationStatusHistory history, Long applicationId) {
@@ -23,7 +22,6 @@ public record ApplicationStatusHistoryDto(
                 history.getToStatus(),
                 history.getNote(),
                 history.getChangedBy(),
-                history.getCreatedAt()
-        );
+                history.getCreatedAt());
     }
 }

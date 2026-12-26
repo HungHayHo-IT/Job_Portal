@@ -15,10 +15,7 @@ import java.time.temporal.ChronoUnit;
 public class OutboxEvent {
 
     public enum Status {
-        PENDING,
-        PROCESSING,
-        SENT,
-        FAILED
+        PENDING, PROCESSING, SENT, FAILED
     }
 
     @Id

@@ -40,8 +40,7 @@ public class OutboxRelayWorker {
             PlatformTransactionManager transactionManager,
             @Value("${outbox.relay.batch-size:10}") int batchSize,
             @Value("${outbox.relay.max-attempts:5}") int maxAttempts,
-            @Value("${outbox.relay.base-backoff-seconds:30}") long baseBackoffSeconds
-    ) {
+            @Value("${outbox.relay.base-backoff-seconds:30}") long baseBackoffSeconds) {
         this.outboxEventRepository = outboxEventRepository;
         this.emailSender = emailSender;
         this.objectMapper = objectMapper;
@@ -63,19 +62,15 @@ public class OutboxRelayWorker {
                 .findByStatusAndNextRetryAtLessThanEqualOrderByNextRetryAtAscIdAsc(
                         OutboxEvent.Status.PENDING,
                         now,
-                        PageRequest.of(0, batchSize)
-                );
+                        PageRequest.of(0, batchSize));
         int processed = 0;
         for (OutboxEvent candidate : dueEvents) {
             // shortcut: chua co co che tu thu hoi dong ket PROCESSING khi JVM crash giua chung; nang cap them timeout reclaim neu chay nhieu replica.
-            Boolean claimed = transactionTemplate.execute(status ->
-                    outboxEventRepository.claimForProcessing(
-                            candidate.getId(),
-                            OutboxEvent.Status.PENDING,
-                            OutboxEvent.Status.PROCESSING,
-                            Instant.now()
-                    ) > 0
-            );
+            Boolean claimed = transactionTemplate.execute(status -> outboxEventRepository.claimForProcessing(
+                    candidate.getId(),
+                    OutboxEvent.Status.PENDING,
+                    OutboxEvent.Status.PROCESSING,
+                    Instant.now()) > 0);
             if (!Boolean.TRUE.equals(claimed)) {
                 continue;
             }
@@ -115,7 +110,8 @@ public class OutboxRelayWorker {
             event.setUpdatedAt(Instant.now());
             if (nextAttempts >= maxAttempts) {
                 event.setStatus(OutboxEvent.Status.FAILED);
-                log.error("Outbox eventId={} chuyen sang FAILED sau {} lan thu: {}", eventId, nextAttempts, errorSummary);
+                log.error("Outbox eventId={} chuyen sang FAILED sau {} lan thu: {}", eventId, nextAttempts,
+                        errorSummary);
             } else {
                 long delaySeconds = computeBackoffSeconds(nextAttempts);
                 event.setStatus(OutboxEvent.Status.PENDING);

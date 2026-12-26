@@ -11,8 +11,7 @@ public interface EmailSender {
             String toEmail,
             String toName,
             String subject,
-            String textContent
-    ) {
+            String textContent) {
         // Che email người nhận và nội dung để AOP logging không ghi dữ liệu cá nhân ra log.
         @Override
         public String toString() {

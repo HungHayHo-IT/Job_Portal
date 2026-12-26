@@ -44,8 +44,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 readInt(environment, "rate-limit.apply.requests-per-minute", 5),
                 readInt(environment, "rate-limit.status-update.requests-per-minute", 5),
                 readLong(environment, "rate-limit.cache.max-size", 10_000L),
-                readLong(environment, "rate-limit.cache.expire-minutes", 10L)
-        );
+                readLong(environment, "rate-limit.cache.expire-minutes", 10L));
     }
 
     public RateLimitFilter(
@@ -54,8 +53,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             int applyRpm,
             int statusUpdateRpm,
             long maxCacheSize,
-            long cacheExpireMinutes
-    ) {
+            long cacheExpireMinutes) {
         this.enabled = enabled;
         this.authRpm = Math.max(1, authRpm);
         this.applyRpm = Math.max(1, applyRpm);

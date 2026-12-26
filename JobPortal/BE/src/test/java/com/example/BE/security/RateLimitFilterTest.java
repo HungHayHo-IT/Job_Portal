@@ -12,8 +12,6 @@ import com.example.BE.security.filter.RateLimitFilter;
 import com.example.BE.security.util.JwtUtil;
 import com.example.BE.user.controller.UserController;
 import com.example.BE.user.service.IUserService;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -25,12 +23,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,7 +53,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import(JobPortalSecurityConfig.class)
 @TestPropertySource(properties = {
-        "JWT_SECRET=test-jwt-secret-key-at-least-32-bytes-long-for-hs256",
         "app.cors.allowed-origins=http://localhost:5173",
         "app.cors.allowed-methods=*",
         "app.cors.allowed-headers=*",
@@ -69,8 +65,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class RateLimitFilterTest {
 
-    private static final String TEST_SECRET = "test-jwt-secret-key-at-least-32-bytes-long-for-hs256";
-    private static final long ONE_HOUR_MS = 3_600_000L;
+    @DynamicPropertySource
+    static void registerJwtSecret(DynamicPropertyRegistry registry) {
+        registry.add("JWT_SECRET", TestJwtHelper::testSigningKey);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -97,16 +95,7 @@ class RateLimitFilterTest {
     private IUserService userService;
 
     private String bearer(String email, String role) {
-        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
-        Date now = new Date();
-        String jwt = Jwts.builder()
-                .claim("email", email)
-                .claim("roles", role)
-                .issuedAt(now)
-                .expiration(new Date(now.getTime() + ONE_HOUR_MS))
-                .signWith(key)
-                .compact();
-        return "Bearer " + jwt;
+        return TestJwtHelper.createBearerToken(email, role);
     }
 
     private JobApplicationDto emptyApplicationDto() {
@@ -286,7 +275,8 @@ class RateLimitFilterTest {
             MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login/public");
             request.setRemoteAddr("203.0.113." + i);
             MockHttpServletResponse response = new MockHttpServletResponse();
-            filter.doFilter(request, response, (req, res) -> {});
+            filter.doFilter(request, response, (req, res) -> {
+            });
         }
 
         filter.cleanUpCache();

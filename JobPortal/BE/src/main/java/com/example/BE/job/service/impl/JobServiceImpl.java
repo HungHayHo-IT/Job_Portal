@@ -1,6 +1,5 @@
 package com.example.BE.job.service.impl;
 
-
 import com.example.BE.dto.ApplicationStatusHistoryDto;
 import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
@@ -63,8 +62,7 @@ public class JobServiceImpl implements IJobService {
             Boolean remote,
             int page,
             int size,
-            String sort
-    ) {
+            String sort) {
         // Chặn page âm và giới hạn size tối đa 50 để tránh client kéo toàn bộ bảng jobs trong 1 request.
         int safePage = Math.max(page, 0);
         int safeSize = size <= 0 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
@@ -97,12 +95,10 @@ public class JobServiceImpl implements IJobService {
             case "company" -> Sort.by(
                     Sort.Order.asc("company.name"),
                     Sort.Order.desc("postedDate"),
-                    Sort.Order.desc("id")
-            );
+                    Sort.Order.desc("id"));
             default -> Sort.by(Sort.Order.desc("postedDate"), Sort.Order.desc("id"));
         };
     }
-
 
     @Override
     public List<JobDto> getEmployerJobs(String employerEmail) {
@@ -113,8 +109,6 @@ public class JobServiceImpl implements IJobService {
                 .map(job -> jobMapper.transformJobToDto(job))
                 .collect(Collectors.toList());
     }
-
-
 
     // Xóa cache public-companies và jobs sau khi đổi trạng thái thành công để trang công khai không trả dữ liệu cũ.
     // Mặc định beforeInvocation = false nên nếu hàm ném lỗi (400/403/404) thì cache vẫn giữ nguyên.
@@ -135,8 +129,6 @@ public class JobServiceImpl implements IJobService {
         return jobMapper.transformJobToDto(job);
     }
 
-
-
     // Xóa cache public-companies và jobs ngay khi tạo job mới thành công (không xóa nếu bị lỗi phân quyền/validate).
     @Override
     @Transactional
@@ -151,7 +143,6 @@ public class JobServiceImpl implements IJobService {
         Job savedJob = jobRepository.save(job);
         return jobMapper.transformJobToDto(savedJob);
     }
-
 
     // Lấy Employer đã gắn công ty; thiếu tài khoản trả 404, chưa gắn công ty trả 403.
     private JobPortalUser requireEmployerWithCompany(String employerEmail) {
@@ -178,7 +169,6 @@ public class JobServiceImpl implements IJobService {
                 .collect(Collectors.toList());
     }
 
-
     @Transactional
     @Override
     public boolean updateJobApplication(UpdateJobApplicationDto dto, String employerEmail) {
@@ -202,8 +192,7 @@ public class JobServiceImpl implements IJobService {
                     previousStatus,
                     dto.status().name(),
                     dto.notes(),
-                    employerEmail
-            );
+                    employerEmail);
             return true;
         }
         return false;
@@ -211,7 +200,8 @@ public class JobServiceImpl implements IJobService {
 
     // Chặn BOLA/IDOR: chỉ Employer thuộc đúng công ty đăng job mới được xem timeline ứng viên.
     @Override
-    public List<ApplicationStatusHistoryDto> getApplicationTimelineForEmployer(Long applicationId, String employerEmail) {
+    public List<ApplicationStatusHistoryDto> getApplicationTimelineForEmployer(Long applicationId,
+            String employerEmail) {
         Long employerCompanyId = requireEmployerWithCompany(employerEmail).getCompany().getId();
         JobApplication application = jobApplicationRepository.findByIdWithJobAndCompany(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job application not found: " + applicationId));
@@ -225,10 +215,5 @@ public class JobServiceImpl implements IJobService {
                 .map(history -> ApplicationStatusHistoryDto.from(history, applicationId))
                 .toList();
     }
-
-
-
-
-
 
 }

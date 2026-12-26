@@ -21,8 +21,7 @@ public interface IJobService {
             Boolean remote,
             int page,
             int size,
-            String sort
-    );
+            String sort);
 
     JobDto getPublicJobById(Long id);
 
@@ -38,8 +37,4 @@ public interface IJobService {
 
     List<ApplicationStatusHistoryDto> getApplicationTimelineForEmployer(Long applicationId, String employerEmail);
 
-
-
 }
-
-

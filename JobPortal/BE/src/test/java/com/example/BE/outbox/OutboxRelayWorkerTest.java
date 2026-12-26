@@ -19,6 +19,7 @@ import com.example.BE.repository.OutboxEventRepository;
 import com.example.BE.repository.RoleRepository;
 import com.example.BE.user.service.IUserService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 // Integration test cho Transactional Outbox, retry/backoff, rollback nguyên tử và BrevoEmailSender (mock HTTP).
 @SpringBootTest
+@Tag("integration")
 @TestPropertySource(properties = {
         "outbox.relay.enabled=false",
         "brevo.api.key=",
@@ -154,8 +156,7 @@ class OutboxRelayWorkerTest {
 
         boolean updated = jobService.updateJobApplication(
                 new UpdateJobApplicationDto(appId, JobApplicationStatus.IN_REVIEW, "Strong profile"),
-                EMPLOYER_EMAIL
-        );
+                EMPLOYER_EMAIL);
         assertTrue(updated);
         assertEquals(2, countHistory(appId));
 
@@ -228,8 +229,7 @@ class OutboxRelayWorkerTest {
 
         assertThrows(RuntimeException.class, () -> jobService.updateJobApplication(
                 new UpdateJobApplicationDto(appId, JobApplicationStatus.IN_REVIEW, "Should rollback"),
-                EMPLOYER_EMAIL
-        ));
+                EMPLOYER_EMAIL));
 
         String currentStatus = jdbcTemplate.queryForObject(
                 "SELECT status FROM job_applications WHERE id = ?", String.class, appId);
@@ -271,14 +271,14 @@ class OutboxRelayWorkerTest {
             assertFalse(reloaded.getLastError().isBlank());
             long scheduledDelay = Duration.between(beforeAttempt, reloaded.getNextRetryAt()).getSeconds();
             assertTrue(scheduledDelay >= minDelaySeconds[attempt - 1],
-                    "Expected backoff >= " + minDelaySeconds[attempt - 1] + "s on attempt " + attempt + ", got " + scheduledDelay + "s");
+                    "Expected backoff >= " + minDelaySeconds[attempt - 1] + "s on attempt " + attempt + ", got "
+                            + scheduledDelay + "s");
 
             // Kéo next_retry_at về quá khứ để mô phỏng đã đến hạn thử lại ở vòng kế tiếp.
             jdbcTemplate.update(
                     "UPDATE outbox_events SET next_retry_at = ? WHERE id = ?",
                     Instant.now().minusSeconds(5),
-                    event.getId()
-            );
+                    event.getId());
         }
 
         int finalProcessed = outboxRelayWorker.processPendingEvents();
@@ -327,15 +327,15 @@ class OutboxRelayWorkerTest {
         String apiUrl = "https://api.brevo.com/v3/smtp/email";
         String fakeKey = "secret-test-key-xyz";
 
-        BrevoEmailSender sender = new BrevoEmailSender(builder, apiUrl, fakeKey, "noreply@jobportal.local", "Job Portal");
+        BrevoEmailSender sender = new BrevoEmailSender(builder, apiUrl, fakeKey, "noreply@jobportal.local",
+                "Job Portal");
         EmailMessage message = new EmailMessage(
                 10L,
                 OutboxService.EVENT_APPLICATION_STATUS_UPDATED,
                 "candidate@example.com",
                 "Candidate",
                 "Status Updated",
-                "Your application moved to IN_REVIEW"
-        );
+                "Your application moved to IN_REVIEW");
 
         server.expect(requestTo(apiUrl))
                 .andExpect(method(HttpMethod.POST))
@@ -393,8 +393,7 @@ class OutboxRelayWorkerTest {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM application_status_history WHERE application_id = ?",
                 Integer.class,
-                applicationId
-        );
+                applicationId);
         return count == null ? 0 : count;
     }
 

@@ -13,11 +13,11 @@ import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
 import com.example.BE.repository.OutboxEventRepository;
 import com.example.BE.repository.RoleRepository;
+import com.example.BE.security.TestJwtHelper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -26,16 +26,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,11 +53,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Integration test cho Flyway V5, repository và API xem timeline đơn ứng tuyển trên MySQL thật.
 @SpringBootTest
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "JWT_SECRET=test-jwt-secret-key-at-least-32-bytes-long-for-hs256")
+@Tag("integration")
 class ApplicationTimelineApiTest {
 
-    private static final String TEST_SECRET = "test-jwt-secret-key-at-least-32-bytes-long-for-hs256";
-    private static final long ONE_HOUR_MS = 3_600_000L;
+    @DynamicPropertySource
+    static void registerJwtSecret(DynamicPropertyRegistry registry) {
+        registry.add("JWT_SECRET", TestJwtHelper::testSigningKey);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -158,16 +158,16 @@ class ApplicationTimelineApiTest {
         Long applicationId = findSeededApplicationId("john@gmail.com", "TechCorp Inc.", "IN_REVIEW");
 
         MvcResult seekerResult = mockMvc.perform(
-                        get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", applicationId)
-                                .header("Authorization", bearer("john@gmail.com", ApplicationConstants.ROLE_JOB_SEEKER)))
+                get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", applicationId)
+                        .header("Authorization", bearer("john@gmail.com", ApplicationConstants.ROLE_JOB_SEEKER)))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode seekerTimeline = objectMapper.readTree(seekerResult.getResponse().getContentAsString());
         assertSeededInReviewTimeline(seekerTimeline, applicationId);
 
         MvcResult employerResult = mockMvc.perform(
-                        get("/api/v1/jobs/applications/{applicationId}/timeline/employer", applicationId)
-                                .header("Authorization", bearer("sanjana@gmail.com", ApplicationConstants.ROLE_EMPLOYER)))
+                get("/api/v1/jobs/applications/{applicationId}/timeline/employer", applicationId)
+                        .header("Authorization", bearer("sanjana@gmail.com", ApplicationConstants.ROLE_EMPLOYER)))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode employerTimeline = objectMapper.readTree(employerResult.getResponse().getContentAsString());
@@ -192,13 +192,16 @@ class ApplicationTimelineApiTest {
         createdApplicationIds.add(savedApp.getId());
 
         Instant sameSecond = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        statusHistoryRepository.saveAndFlush(buildHistory(savedApp, null, "PENDING", "Submitted", seeker.getEmail(), sameSecond));
-        statusHistoryRepository.saveAndFlush(buildHistory(savedApp, "PENDING", "IN_REVIEW", "Screening", "sanjana@gmail.com", sameSecond));
-        statusHistoryRepository.saveAndFlush(buildHistory(savedApp, "IN_REVIEW", "INTERVIEW", "Panel invite", "sanjana@gmail.com", sameSecond));
+        statusHistoryRepository
+                .saveAndFlush(buildHistory(savedApp, null, "PENDING", "Submitted", seeker.getEmail(), sameSecond));
+        statusHistoryRepository.saveAndFlush(
+                buildHistory(savedApp, "PENDING", "IN_REVIEW", "Screening", "sanjana@gmail.com", sameSecond));
+        statusHistoryRepository.saveAndFlush(
+                buildHistory(savedApp, "IN_REVIEW", "INTERVIEW", "Panel invite", "sanjana@gmail.com", sameSecond));
 
         MvcResult result = mockMvc.perform(
-                        get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", savedApp.getId())
-                                .header("Authorization", bearer(seeker.getEmail(), ApplicationConstants.ROLE_JOB_SEEKER)))
+                get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", savedApp.getId())
+                        .header("Authorization", bearer(seeker.getEmail(), ApplicationConstants.ROLE_JOB_SEEKER)))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode timeline = objectMapper.readTree(result.getResponse().getContentAsString());
@@ -224,17 +227,17 @@ class ApplicationTimelineApiTest {
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", applicationId)
-                        .header("Authorization", employerAuth))
+                .header("Authorization", employerAuth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/jobs/applications/{applicationId}/timeline/employer", applicationId)
-                        .header("Authorization", seekerAuth))
+                .header("Authorization", seekerAuth))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", applicationId)
-                        .header("Authorization", adminAuth))
+                .header("Authorization", adminAuth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/jobs/applications/{applicationId}/timeline/employer", applicationId)
-                        .header("Authorization", adminAuth))
+                .header("Authorization", adminAuth))
                 .andExpect(status().isForbidden());
     }
 
@@ -248,7 +251,7 @@ class ApplicationTimelineApiTest {
         JobPortalUser orphanEmployer = createTestUser(ApplicationConstants.ROLE_EMPLOYER, "orphan-emp");
 
         mockMvc.perform(get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", techCorpAppId)
-                        .header("Authorization", bearer(otherSeeker.getEmail(), ApplicationConstants.ROLE_JOB_SEEKER)))
+                .header("Authorization", bearer(otherSeeker.getEmail(), ApplicationConstants.ROLE_JOB_SEEKER)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:forbidden"))
@@ -256,7 +259,7 @@ class ApplicationTimelineApiTest {
                 .andExpect(jsonPath("$.message").exists());
 
         mockMvc.perform(get("/api/v1/jobs/applications/{applicationId}/timeline/employer", googleAppId)
-                        .header("Authorization", bearer("sanjana@gmail.com", ApplicationConstants.ROLE_EMPLOYER)))
+                .header("Authorization", bearer("sanjana@gmail.com", ApplicationConstants.ROLE_EMPLOYER)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:forbidden"))
@@ -264,7 +267,7 @@ class ApplicationTimelineApiTest {
                 .andExpect(jsonPath("$.message").exists());
 
         mockMvc.perform(get("/api/v1/jobs/applications/{applicationId}/timeline/employer", techCorpAppId)
-                        .header("Authorization", bearer(orphanEmployer.getEmail(), ApplicationConstants.ROLE_EMPLOYER)))
+                .header("Authorization", bearer(orphanEmployer.getEmail(), ApplicationConstants.ROLE_EMPLOYER)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:forbidden"))
@@ -272,7 +275,7 @@ class ApplicationTimelineApiTest {
                 .andExpect(jsonPath("$.message").exists());
 
         mockMvc.perform(get("/api/v1/users/job-applications/{applicationId}/timeline/jobseeker", 999999L)
-                        .header("Authorization", bearer("john@gmail.com", ApplicationConstants.ROLE_JOB_SEEKER)))
+                .header("Authorization", bearer("john@gmail.com", ApplicationConstants.ROLE_JOB_SEEKER)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:not-found"))
@@ -280,7 +283,7 @@ class ApplicationTimelineApiTest {
                 .andExpect(jsonPath("$.message").exists());
 
         mockMvc.perform(get("/api/v1/jobs/applications/{applicationId}/timeline/employer", 999999L)
-                        .header("Authorization", bearer("sanjana@gmail.com", ApplicationConstants.ROLE_EMPLOYER)))
+                .header("Authorization", bearer("sanjana@gmail.com", ApplicationConstants.ROLE_EMPLOYER)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:not-found"))
@@ -312,22 +315,22 @@ class ApplicationTimelineApiTest {
     private Long findSeededApplicationId(String seekerEmail, String companyName, String status) {
         Long id = jdbcTemplate.queryForObject(
                 """
-                SELECT ja.id
-                FROM job_applications ja
-                JOIN users u ON u.id = ja.user_id
-                JOIN jobs j ON j.id = ja.job_id
-                JOIN companies c ON c.id = j.company_id
-                WHERE u.email = ?
-                  AND c.name = ?
-                  AND ja.status = ?
-                LIMIT 1
-                """,
+                        SELECT ja.id
+                        FROM job_applications ja
+                        JOIN users u ON u.id = ja.user_id
+                        JOIN jobs j ON j.id = ja.job_id
+                        JOIN companies c ON c.id = j.company_id
+                        WHERE u.email = ?
+                          AND c.name = ?
+                          AND ja.status = ?
+                        LIMIT 1
+                        """,
                 Long.class,
                 seekerEmail,
                 companyName,
-                status
-        );
-        assertNotNull(id, "Missing seeded application for " + seekerEmail + " at " + companyName + " with status " + status);
+                status);
+        assertNotNull(id,
+                "Missing seeded application for " + seekerEmail + " at " + companyName + " with status " + status);
         return id;
     }
 
@@ -375,16 +378,7 @@ class ApplicationTimelineApiTest {
     }
 
     private String bearer(String email, String role) {
-        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
-        Date now = new Date();
-        String jwt = Jwts.builder()
-                .claim("email", email)
-                .claim("roles", role)
-                .issuedAt(now)
-                .expiration(new Date(now.getTime() + ONE_HOUR_MS))
-                .signWith(key)
-                .compact();
-        return "Bearer " + jwt;
+        return TestJwtHelper.createBearerToken(email, role);
     }
 
     private Map<String, IndexInfo> readIndexes(String tableName) {
@@ -394,8 +388,7 @@ class ApplicationTimelineApiTest {
             boolean unique = rs.getInt("Non_unique") == 0;
             int seq = rs.getInt("Seq_in_index");
             String columnName = rs.getString("Column_name");
-            result.computeIfAbsent(keyName, ignored -> new IndexInfo(unique))
-                    .columnsBySeq
+            result.computeIfAbsent(keyName, ignored -> new IndexInfo(unique)).columnsBySeq
                     .put(seq, columnName);
         });
         return result;

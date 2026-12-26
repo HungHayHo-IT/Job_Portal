@@ -22,7 +22,7 @@ public class UserMapper {
     }
 
     public Profile mapToProfile(Profile profile, ProfileDto profileDto,
-                                 MultipartFile profilePicture, MultipartFile resume) {
+            MultipartFile profilePicture, MultipartFile resume) {
         // Update text fields
         profile.setJobTitle(profileDto.jobTitle());
         profile.setLocation(profileDto.location());
@@ -59,8 +59,7 @@ public class UserMapper {
                     profile.getJobTitle(), profile.getLocation(), profile.getExperienceLevel(),
                     profile.getProfessionalBio(), profile.getPortfolioWebsite(), profile.getProfilePicture(),
                     profile.getProfilePictureName(), profile.getProfilePictureType(), profile.getResume(),
-                    profile.getResumeName(), profile.getResumeType(), profile.getCreatedAt(), profile.getUpdatedAt()
-            );
+                    profile.getResumeName(), profile.getResumeType(), profile.getCreatedAt(), profile.getUpdatedAt());
         } else {
             dto = new ProfileDto(profile.getId(), profile.getUser().getId(),
                     profile.getJobTitle(), profile.getLocation(), profile.getExperienceLevel(),
@@ -96,8 +95,7 @@ public class UserMapper {
                 job.getFeatured(),
                 job.getUrgent(),
                 job.getRemote(),
-                job.getStatus()
-        );
+                job.getStatus());
     }
 
     public JobApplicationDto mapToJobApplicationDto(JobApplication application) {
@@ -120,8 +118,7 @@ public class UserMapper {
                     profile.getResumeName(),
                     profile.getResumeType(),
                     profile.getCreatedAt(),
-                    profile.getUpdatedAt()
-            );
+                    profile.getUpdatedAt());
         }
         return new JobApplicationDto(
                 application.getId(),
@@ -134,7 +131,6 @@ public class UserMapper {
                 application.getAppliedAt(),
                 application.getStatus(),
                 application.getCoverLetter(),
-                application.getNotes()
-        );
+                application.getNotes());
     }
 }

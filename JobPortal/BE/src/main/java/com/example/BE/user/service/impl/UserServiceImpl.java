@@ -50,28 +50,25 @@ public class UserServiceImpl implements IUserService {
     @Override
     public Optional<UserDto> searchUserByEmail(String email) {
         return jobPortalUserRepository.findJobPortalUserByEmail(email).map(
-                user -> userMapper.mapToUserDto(user)
-        );
+                user -> userMapper.mapToUserDto(user));
     }
 
     @Transactional
     @Override
     public UserDto elevateToEmployer(Long userId) {
         JobPortalUser jobPortalUser = jobPortalUserRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User not found with ID : " + userId)
-        );
+                () -> new ResourceNotFoundException("User not found with ID : " + userId));
 
-        if(ApplicationConstants.ROLE_EMPLOYER.equals(jobPortalUser.getRole().getName())){
+        if (ApplicationConstants.ROLE_EMPLOYER.equals(jobPortalUser.getRole().getName())) {
             return userMapper.mapToUserDto(jobPortalUser);
         }
 
-        if(ApplicationConstants.ROLE_ADMIN.equals(jobPortalUser.getRole().getName())){
+        if (ApplicationConstants.ROLE_ADMIN.equals(jobPortalUser.getRole().getName())) {
             throw new BadRequestException("Cannot elevate admin user to employer role");
         }
 
         Role roleEmployer = roleRepository.findRoleByName(ApplicationConstants.ROLE_EMPLOYER).orElseThrow(
-                () -> new ResourceNotFoundException("ROLE_EMPLOYER not found")
-        );
+                () -> new ResourceNotFoundException("ROLE_EMPLOYER not found"));
 
         jobPortalUser.setRole(roleEmployer);
 
@@ -84,7 +81,6 @@ public class UserServiceImpl implements IUserService {
         JobPortalUser user = jobPortalUserRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
         user.setCompany(company);
@@ -94,17 +90,18 @@ public class UserServiceImpl implements IUserService {
     @Transactional
     @Override
     public ProfileDto createOrUpdateProfile(String userEmail, String profileJson,
-                                            MultipartFile profilePicture, MultipartFile resume) throws JsonProcessingException {
+            MultipartFile profilePicture, MultipartFile resume) throws JsonProcessingException {
         JobPortalUser user = requireUserByEmail(userEmail);
         Profile profile = user.getProfile();
         if (null == profile) {
             profile = new Profile();
             profile.setUser(user);
         }
-        ObjectMapper objectMapper = new ObjectMapper();//ObjectMapper của Jackson dùng để chuyển chuỗi JSON thành object ProfileDto.
+        ObjectMapper objectMapper = new ObjectMapper(); //ObjectMapper của Jackson dùng để chuyển chuỗi JSON thành object ProfileDto.
         // Parse JSON string to ProfileDto
         ProfileDto profileDto = objectMapper.readValue(profileJson, ProfileDto.class);
-        Profile savedProfile = profileRepository.save(userMapper.mapToProfile(profile, profileDto, profilePicture, resume));
+        Profile savedProfile = profileRepository
+                .save(userMapper.mapToProfile(profile, profileDto, profilePicture, resume));
         return userMapper.mapToProfileDto(savedProfile, false);
     }
 
@@ -215,8 +212,7 @@ public class UserServiceImpl implements IUserService {
     public List<JobApplicationDto> getJobSeekerApplications(String userEmail) {
         JobPortalUser user = requireUserByEmail(userEmail);
         return user.getJobApplications().stream().map(
-                application -> userMapper.mapToJobApplicationDto(application)
-                )
+                application -> userMapper.mapToJobApplicationDto(application))
                 .collect(Collectors.toList());
     }
 
@@ -234,8 +230,5 @@ public class UserServiceImpl implements IUserService {
                 .map(history -> ApplicationStatusHistoryDto.from(history, applicationId))
                 .toList();
     }
-
-
-
 
 }

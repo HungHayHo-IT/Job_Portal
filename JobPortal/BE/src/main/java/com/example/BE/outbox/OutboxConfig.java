@@ -28,8 +28,7 @@ public class OutboxConfig {
             @Value("${brevo.api.url:https://api.brevo.com/v3/smtp/email}") String apiUrl,
             @Value("${brevo.api.key:}") String apiKey,
             @Value("${brevo.sender.email:}") String senderEmail,
-            @Value("${brevo.sender.name:Job Portal}") String senderName
-    ) {
+            @Value("${brevo.sender.name:Job Portal}") String senderName) {
         boolean hasKey = apiKey != null && !apiKey.isBlank();
         boolean hasSender = senderEmail != null && !senderEmail.isBlank();
         if (hasKey && hasSender) {
@@ -42,8 +41,7 @@ public class OutboxConfig {
                     apiUrl,
                     apiKey,
                     senderEmail,
-                    senderName
-            );
+                    senderName);
         }
         if (hasKey) {
             log.warn("Co BREVO_API_KEY nhung thieu BREVO_SENDER_EMAIL, chuyen sang NoOpLogEmailSender");

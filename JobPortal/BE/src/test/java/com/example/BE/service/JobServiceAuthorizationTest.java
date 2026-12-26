@@ -185,8 +185,10 @@ class JobServiceAuthorizationTest {
         boolean updated = jobService.updateJobApplication(dto, "employerA@techcorp.com");
 
         assertTrue(updated);
-        verify(jobApplicationRepository).updateStatusAndNotesById("IN_REVIEW", "Good fit", 100L, "employerA@techcorp.com");
-        verify(outboxService).recordStatusUpdated(applicationA, "PENDING", "IN_REVIEW", "Good fit", "employerA@techcorp.com");
+        verify(jobApplicationRepository).updateStatusAndNotesById("IN_REVIEW", "Good fit", 100L,
+                "employerA@techcorp.com");
+        verify(outboxService).recordStatusUpdated(applicationA, "PENDING", "IN_REVIEW", "Good fit",
+                "employerA@techcorp.com");
     }
 
     @Test
