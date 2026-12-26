@@ -1,0 +1,13 @@
+{
+  "name": "job-portal-workspace",
+  "private": true,
+  "scripts": {
+    "prepare": "lefthook install",
+    "check": "node scripts/run-check.mjs full",
+    "check:quick": "node scripts/run-check.mjs quick",
+    "format": "node scripts/run-check.mjs format"
+  },
+  "devDependencies": {
+    "lefthook": "^2.3.3"
+  }
+}
