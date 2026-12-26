@@ -3,6 +3,7 @@ package com.example.BE.job.service.impl;
 
 import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
+import com.example.BE.dto.PageResponseDto;
 import com.example.BE.dto.UpdateJobApplicationDto;
 import com.example.BE.entity.Job;
 import com.example.BE.entity.JobApplication;
@@ -12,14 +13,21 @@ import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.IJobService;
+import com.example.BE.job.spec.JobSpecifications;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -29,10 +37,66 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class JobServiceImpl implements IJobService {
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 50;
+
     private final JobMapper jobMapper;
     private final JobApplicationRepository jobApplicationRepository;
     private final JobRepository jobRepository;
     private final JobPortalUserRepository userRepository;
+
+    // Cache kết quả tìm kiếm vào vùng "jobs" (đã được xóa tự động khi tạo hoặc đổi trạng thái job ở Task 6).
+    @Override
+    @Cacheable(cacheNames = "jobs")
+    public PageResponseDto<JobDto> searchPublicJobs(
+            String q,
+            String location,
+            String category,
+            String experienceLevel,
+            String workType,
+            BigDecimal salaryMin,
+            Boolean remote,
+            int page,
+            int size,
+            String sort
+    ) {
+        // Chặn page âm và giới hạn size tối đa 50 để tránh client kéo toàn bộ bảng jobs trong 1 request.
+        int safePage = Math.max(page, 0);
+        int safeSize = size <= 0 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+        Sort resolvedSort = resolveSort(sort);
+        Specification<Job> spec = JobSpecifications.filterPublicJobs(
+                q, location, category, experienceLevel, workType, salaryMin, remote);
+        Page<JobDto> resultPage = jobRepository
+                .findAll(spec, PageRequest.of(safePage, safeSize, resolvedSort))
+                .map(jobMapper::transformJobToDto);
+        return PageResponseDto.from(resultPage);
+    }
+
+    @Override
+    public JobDto getPublicJobById(Long id) {
+        // Không lộ job DRAFT của nhà tuyển dụng ra endpoint công khai.
+        Job job = jobRepository.findWithCompanyById(id)
+                .filter(candidate -> !"DRAFT".equalsIgnoreCase(candidate.getStatus()))
+                .orElseThrow(() -> new ResourceNotFoundException("Job not found: " + id));
+        return jobMapper.transformJobToDto(job);
+    }
+
+    // Chỉ cho phép các khóa sắp xếp nằm trong whitelist và thêm id làm tiêu chí phụ để thứ tự phân trang ổn định.
+    private Sort resolveSort(String sort) {
+        if (sort == null) {
+            return Sort.by(Sort.Order.desc("postedDate"), Sort.Order.desc("id"));
+        }
+        return switch (sort.trim().toLowerCase()) {
+            case "salary-high" -> Sort.by(Sort.Order.desc("salaryMax"), Sort.Order.desc("id"));
+            case "salary-low" -> Sort.by(Sort.Order.asc("salaryMin"), Sort.Order.asc("id"));
+            case "company" -> Sort.by(
+                    Sort.Order.asc("company.name"),
+                    Sort.Order.desc("postedDate"),
+                    Sort.Order.desc("id")
+            );
+            default -> Sort.by(Sort.Order.desc("postedDate"), Sort.Order.desc("id"));
+        };
+    }
 
 
     @Override

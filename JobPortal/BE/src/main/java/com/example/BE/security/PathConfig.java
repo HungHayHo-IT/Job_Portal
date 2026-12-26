@@ -14,6 +14,8 @@ public class PathConfig {
     public static List<String> publicPath() {
         return List.of(
                 "/api/v1/companies/public",
+                "/api/v1/jobs/public",
+                "/api/v1/jobs/{id}/public",
                 "/api/v1/auth/register/public",
                 "/api/v1/auth/login/public",
                 "/api/v1/contacts/public",
