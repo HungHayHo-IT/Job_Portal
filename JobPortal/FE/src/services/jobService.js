@@ -5,14 +5,23 @@ import { transformJob } from "./companyService";
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 
-// Gọi API tìm kiếm và phân trang công khai từ server, hỗ trợ AbortSignal để hủy request cũ.
-export const fetchPublicJobs = async (filters = {}, signal) => {
-  const safePage = Number.isFinite(filters.page) && filters.page >= 0
-    ? Math.floor(filters.page)
-    : 0;
-  const safeSize = Number.isFinite(filters.size) && filters.size > 0
-    ? Math.min(Math.floor(filters.size), MAX_PAGE_SIZE)
-    : DEFAULT_PAGE_SIZE;
+const TEXT_FILTER_KEYS = [
+  "q",
+  "location",
+  "category",
+  "experienceLevel",
+  "workType",
+];
+
+const buildSearchParams = (filters) => {
+  const safePage =
+    Number.isFinite(filters.page) && filters.page >= 0
+      ? Math.floor(filters.page)
+      : 0;
+  const safeSize =
+    Number.isFinite(filters.size) && filters.size > 0
+      ? Math.min(Math.floor(filters.size), MAX_PAGE_SIZE)
+      : DEFAULT_PAGE_SIZE;
 
   const params = {
     page: safePage,
@@ -20,21 +29,34 @@ export const fetchPublicJobs = async (filters = {}, signal) => {
     sort: filters.sort || "recent",
   };
 
-  if (filters.q && filters.q.trim()) params.q = filters.q.trim();
-  if (filters.location && filters.location.trim()) params.location = filters.location.trim();
-  if (filters.category && filters.category.trim()) params.category = filters.category.trim();
-  if (filters.experienceLevel && filters.experienceLevel.trim()) {
-    params.experienceLevel = filters.experienceLevel.trim();
+  for (const key of TEXT_FILTER_KEYS) {
+    const trimmed = typeof filters[key] === "string" ? filters[key].trim() : "";
+    if (trimmed) {
+      params[key] = trimmed;
+    }
   }
-  if (filters.workType && filters.workType.trim()) params.workType = filters.workType.trim();
-  if (filters.salaryMin !== "" && filters.salaryMin !== null && filters.salaryMin !== undefined) {
+
+  if (
+    filters.salaryMin !== "" &&
+    filters.salaryMin !== null &&
+    filters.salaryMin !== undefined
+  ) {
     params.salaryMin = filters.salaryMin;
   }
-  if (filters.remote === true || filters.remote === false) {
+  if (typeof filters.remote === "boolean") {
     params.remote = filters.remote;
   }
 
-  const response = await httpClient.get(API_ENDPOINTS.JOBS_PUBLIC, { params, signal });
+  return { params, safePage, safeSize };
+};
+
+// Gọi API tìm kiếm và phân trang công khai từ server, hỗ trợ AbortSignal để hủy request cũ.
+export const fetchPublicJobs = async (filters = {}, signal) => {
+  const { params, safePage, safeSize } = buildSearchParams(filters);
+  const response = await httpClient.get(API_ENDPOINTS.JOBS_PUBLIC, {
+    params,
+    signal,
+  });
   const data = response.data || {};
 
   return {
@@ -49,6 +71,8 @@ export const fetchPublicJobs = async (filters = {}, signal) => {
 
 // Tải trực tiếp chi tiết 1 job theo ID cho link /jobs/:id.
 export const fetchPublicJobById = async (id, signal) => {
-  const response = await httpClient.get(API_ENDPOINTS.JOB_PUBLIC_BY_ID(id), { signal });
+  const response = await httpClient.get(API_ENDPOINTS.JOB_PUBLIC_BY_ID(id), {
+    signal,
+  });
   return transformJob(response.data);
 };

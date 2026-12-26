@@ -1,34 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 const ApplyJobModal = ({
   isOpen,
   onClose,
   onConfirm,
   job,
-  confirmText = 'Submit Application',
-  cancelText = 'Cancel'
+  confirmText = "Submit Application",
+  cancelText = "Cancel",
 }) => {
-  const [coverLetter, setCoverLetter] = useState('');
+  const [coverLetter, setCoverLetter] = useState("");
 
   // Reset cover letter when modal opens/closes
   useEffect(() => {
     if (!isOpen) {
-      setCoverLetter('');
+      setCoverLetter("");
     }
   }, [isOpen]);
 
   // Close modal on ESC key
   useEffect(() => {
     const handleEsc = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === "Escape") onClose();
     };
     if (isOpen) {
-      window.addEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'hidden';
+      window.addEventListener("keydown", handleEsc);
+      document.body.style.overflow = "hidden";
     }
     return () => {
-      window.removeEventListener('keydown', handleEsc);
-      document.body.style.overflow = 'unset';
+      window.removeEventListener("keydown", handleEsc);
+      document.body.style.overflow = "unset";
     };
   }, [isOpen, onClose]);
 
@@ -43,6 +43,7 @@ const ApplyJobModal = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
+        role="presentation"
         className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
@@ -51,9 +52,7 @@ const ApplyJobModal = ({
       <div className="relative bg-white dark:bg-gray-800 rounded-3xl shadow-2xl max-w-2xl w-full p-8 transform transition-all animate-scale-in max-h-[90vh] overflow-y-auto">
         {/* Icon */}
         <div className="mx-auto w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-6">
-          <span className="text-3xl text-green-600 dark:text-green-400">
-            ✓
-          </span>
+          <span className="text-3xl text-green-600 dark:text-green-400">✓</span>
         </div>
 
         {/* Title */}
@@ -75,10 +74,17 @@ const ApplyJobModal = ({
 
         {/* Cover Letter Section */}
         <div className="mb-6">
-          <label className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-            Cover Letter <span className="text-gray-500 dark:text-gray-400 font-normal">(Optional)</span>
+          <label
+            htmlFor="apply-cover-letter"
+            className="block text-sm font-semibold text-gray-900 dark:text-white mb-2"
+          >
+            Cover Letter{" "}
+            <span className="text-gray-500 dark:text-gray-400 font-normal">
+              (Optional)
+            </span>
           </label>
           <textarea
+            id="apply-cover-letter"
             value={coverLetter}
             onChange={(e) => setCoverLetter(e.target.value)}
             placeholder="Write a brief cover letter to introduce yourself and explain why you're a great fit for this position..."
@@ -92,7 +98,8 @@ const ApplyJobModal = ({
 
         {/* Info Message */}
         <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">
-          Make sure your profile is up to date before submitting your application.
+          Make sure your profile is up to date before submitting your
+          application.
         </p>
 
         {/* Buttons */}
