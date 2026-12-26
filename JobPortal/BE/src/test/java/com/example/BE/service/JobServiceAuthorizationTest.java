@@ -12,6 +12,7 @@ import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.impl.JobServiceImpl;
+import com.example.BE.repository.ApplicationStatusHistoryRepository;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
@@ -43,6 +44,9 @@ class JobServiceAuthorizationTest {
 
     @Mock
     private JobApplicationRepository jobApplicationRepository;
+
+    @Mock
+    private ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
 
     @Mock
     private JobRepository jobRepository;

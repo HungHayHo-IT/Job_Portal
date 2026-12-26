@@ -29,6 +29,10 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     @Query("SELECT ja FROM JobApplication ja JOIN FETCH ja.job j JOIN FETCH j.company WHERE ja.id = :id")
     Optional<JobApplication> findByIdWithJobAndCompany(@Param("id") Long id);
 
+    // Tải kèm user trong 1 truy vấn để kiểm tra quyền sở hữu đơn khi Job Seeker xem timeline.
+    @Query("SELECT ja FROM JobApplication ja JOIN FETCH ja.user WHERE ja.id = :id")
+    Optional<JobApplication> findByIdWithUser(@Param("id") Long id);
+
     @Modifying
     int updateStatusAndNotesById(@Param("status") String status, @Param("notes") String notes,
                                  @Param("id") Long id, @Param("updatedBy") String updatedBy);

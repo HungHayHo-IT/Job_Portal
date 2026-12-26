@@ -1,6 +1,7 @@
 package com.example.BE.job.service.impl;
 
 
+import com.example.BE.dto.ApplicationStatusHistoryDto;
 import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
 import com.example.BE.dto.PageResponseDto;
@@ -14,6 +15,7 @@ import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.IJobService;
 import com.example.BE.job.spec.JobSpecifications;
+import com.example.BE.repository.ApplicationStatusHistoryRepository;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
@@ -42,6 +44,7 @@ public class JobServiceImpl implements IJobService {
 
     private final JobMapper jobMapper;
     private final JobApplicationRepository jobApplicationRepository;
+    private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
     private final JobRepository jobRepository;
     private final JobPortalUserRepository userRepository;
 
@@ -190,6 +193,23 @@ public class JobServiceImpl implements IJobService {
         int updatedRows = jobApplicationRepository.updateStatusAndNotesById(
                 dto.status().name(), dto.notes(), dto.applicationId(), employerEmail);
         return updatedRows > 0;
+    }
+
+    // Chặn BOLA/IDOR: chỉ Employer thuộc đúng công ty đăng job mới được xem timeline ứng viên.
+    @Override
+    public List<ApplicationStatusHistoryDto> getApplicationTimelineForEmployer(Long applicationId, String employerEmail) {
+        Long employerCompanyId = requireEmployerWithCompany(employerEmail).getCompany().getId();
+        JobApplication application = jobApplicationRepository.findByIdWithJobAndCompany(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job application not found: " + applicationId));
+        if (application.getJob() == null
+                || application.getJob().getCompany() == null
+                || !employerCompanyId.equals(application.getJob().getCompany().getId())) {
+            throw new ForbiddenOperationException("You do not have permission to view this application timeline");
+        }
+        return applicationStatusHistoryRepository.findByApplicationIdOrderByCreatedAtAscIdAsc(applicationId)
+                .stream()
+                .map(history -> ApplicationStatusHistoryDto.from(history, applicationId))
+                .toList();
     }
 
 

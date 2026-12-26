@@ -44,6 +44,7 @@ public class PathConfig {
                 "/api/v1/jobs/employer",
                 "/api/v1/jobs/{jobId}/status/employer",
                 "/api/v1/jobs/applications/{jobId}/employer",
+                "/api/v1/jobs/applications/{applicationId}/timeline/employer",
                 "/api/v1/jobs/applications/employer"
         );
     }
@@ -58,6 +59,7 @@ public class PathConfig {
                 "/api/v1/users/saved-jobs/jobseeker",
                 "/api/v1/users/saved-jobs/{jobId}/jobseeker",
                 "/api/v1/users/job-applications/jobseeker",
+                "/api/v1/users/job-applications/{applicationId}/timeline/jobseeker",
                 "/api/v1/users/job-applications/{jobId}/jobseeker"
         );
     }

@@ -35,4 +35,6 @@ public interface IUserService {
 
     List<JobApplicationDto> getJobSeekerApplications(String userEmail);
 
+    List<ApplicationStatusHistoryDto> getApplicationTimeline(Long applicationId, String userEmail);
+
 }

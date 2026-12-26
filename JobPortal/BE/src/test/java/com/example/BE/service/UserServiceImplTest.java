@@ -47,6 +47,9 @@ class UserServiceImplTest {
     @Mock
     private JobApplicationRepository jobApplicationRepository;
 
+    @Mock
+    private ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+
     @InjectMocks
     private UserServiceImpl userService;
 

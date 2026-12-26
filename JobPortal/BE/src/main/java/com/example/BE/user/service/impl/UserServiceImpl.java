@@ -5,6 +5,7 @@ import com.example.BE.dto.*;
 import com.example.BE.entity.*;
 import com.example.BE.exception.ApiExceptions.BadRequestException;
 import com.example.BE.exception.ApiExceptions.ConflictException;
+import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.repository.*;
 import com.example.BE.user.mapper.UserMapper;
@@ -33,6 +34,7 @@ public class UserServiceImpl implements IUserService {
     private final ProfileRepository profileRepository;
     private final JobRepository jobRepository;
     private final JobApplicationRepository jobApplicationRepository;
+    private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
     private JobPortalUser requireUserByEmail(String userEmail) {
         return jobPortalUserRepository.findJobPortalUserByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
@@ -212,6 +214,21 @@ public class UserServiceImpl implements IUserService {
                 application -> userMapper.mapToJobApplicationDto(application)
                 )
                 .collect(Collectors.toList());
+    }
+
+    // Chặn BOLA/IDOR: chỉ chủ đơn ứng tuyển mới được xem lịch sử trạng thái.
+    @Override
+    public List<ApplicationStatusHistoryDto> getApplicationTimeline(Long applicationId, String userEmail) {
+        JobPortalUser user = requireUserByEmail(userEmail);
+        JobApplication application = jobApplicationRepository.findByIdWithUser(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job application not found: " + applicationId));
+        if (application.getUser() == null || !user.getId().equals(application.getUser().getId())) {
+            throw new ForbiddenOperationException("You do not have permission to view this application timeline");
+        }
+        return applicationStatusHistoryRepository.findByApplicationIdOrderByCreatedAtAscIdAsc(applicationId)
+                .stream()
+                .map(history -> ApplicationStatusHistoryDto.from(history, applicationId))
+                .toList();
     }
 
 

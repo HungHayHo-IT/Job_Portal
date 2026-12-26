@@ -1,5 +1,6 @@
 package com.example.BE.job.controller;
 
+import com.example.BE.dto.ApplicationStatusHistoryDto;
 import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
 import com.example.BE.dto.PageResponseDto;
@@ -95,6 +96,16 @@ public class JobController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Failed to update application");
         }
         return ResponseEntity.ok("Application updated successfully");
+    }
+
+    // Endpoint xem timeline đơn ứng tuyển dành riêng cho Employer thuộc công ty đăng job.
+    @GetMapping("/applications/{applicationId}/timeline/employer")
+    public ResponseEntity<List<ApplicationStatusHistoryDto>> getApplicationTimelineForEmployer(
+            @PathVariable Long applicationId,
+            Authentication authentication) {
+        List<ApplicationStatusHistoryDto> timeline =
+                jobService.getApplicationTimelineForEmployer(applicationId, authentication.getName());
+        return ResponseEntity.ok(timeline);
     }
 
 

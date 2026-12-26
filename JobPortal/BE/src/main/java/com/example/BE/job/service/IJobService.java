@@ -1,5 +1,6 @@
 package com.example.BE.job.service;
 
+import com.example.BE.dto.ApplicationStatusHistoryDto;
 import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
 import com.example.BE.dto.PageResponseDto;
@@ -34,6 +35,8 @@ public interface IJobService {
     List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId, String employerEmail);
 
     boolean updateJobApplication(UpdateJobApplicationDto updateJobApplicationDto, String employerEmail);
+
+    List<ApplicationStatusHistoryDto> getApplicationTimelineForEmployer(Long applicationId, String employerEmail);
 
 
 

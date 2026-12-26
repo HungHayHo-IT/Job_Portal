@@ -146,4 +146,14 @@ public class UserController {
         return ResponseEntity.ok(applications);
     }
 
+    // Endpoint xem timeline đơn ứng tuyển dành riêng cho Job Seeker sở hữu đơn.
+    @GetMapping(value = "/job-applications/{applicationId}/timeline/jobseeker")
+    public ResponseEntity<List<ApplicationStatusHistoryDto>> getApplicationTimeline(
+            @PathVariable Long applicationId,
+            Authentication authentication) {
+        List<ApplicationStatusHistoryDto> timeline =
+                iUserService.getApplicationTimeline(applicationId, authentication.getName());
+        return ResponseEntity.ok(timeline);
+    }
+
 }
