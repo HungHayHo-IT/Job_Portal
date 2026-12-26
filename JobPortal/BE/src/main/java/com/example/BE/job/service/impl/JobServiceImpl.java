@@ -12,12 +12,9 @@ import com.example.BE.job.service.IJobService;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
-import com.example.BE.security.util.ApplicationUtility;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -93,8 +90,25 @@ public class JobServiceImpl implements IJobService {
     }
 
 
+    // Lấy companyId của Employer đang đăng nhập; không tìm thấy tài khoản hoặc chưa gắn công ty thì từ chối quyền.
+    private Long requireEmployerCompanyId(String employerEmail) {
+        JobPortalUser employer = userRepository.findJobPortalUserByEmail(employerEmail)
+                .orElseThrow(() -> new AccessDeniedException("Employer not found"));
+        if (employer.getCompany() == null || employer.getCompany().getId() == null) {
+            throw new AccessDeniedException("Employer does not have a company assigned");
+        }
+        return employer.getCompany().getId();
+    }
+
     @Override
-    public List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId) {
+    public List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId, String employerEmail) {
+        Long employerCompanyId = requireEmployerCompanyId(employerEmail);
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new EntityNotFoundException("Job not found: " + jobId));
+        // Chặn BOLA/IDOR: chỉ cho phép xem ứng viên của job thuộc công ty mình.
+        if (job.getCompany() == null || !employerCompanyId.equals(job.getCompany().getId())) {
+            throw new AccessDeniedException("You do not have permission to view applications for this job");
+        }
         List<JobApplication> applications = jobApplicationRepository.findByJobIdOrderByAppliedAtAsc(jobId);
         return applications.stream()
                 .map(jobApplication -> jobMapper.mapToJobApplicationDto(jobApplication))
@@ -104,9 +118,19 @@ public class JobServiceImpl implements IJobService {
 
     @Transactional
     @Override
-    public boolean updateJobApplication(UpdateJobApplicationDto dto) {
+    public boolean updateJobApplication(UpdateJobApplicationDto dto, String employerEmail) {
+        Long employerCompanyId = requireEmployerCompanyId(employerEmail);
+        // Tải kèm job và company trước khi update để tránh implicit join trong JPQL UPDATE.
+        JobApplication application = jobApplicationRepository.findByIdWithJobAndCompany(dto.applicationId())
+                .orElseThrow(() -> new EntityNotFoundException("Job application not found: " + dto.applicationId()));
+        // Chặn BOLA/IDOR: không cho phép sửa trạng thái/ghi chú đơn thuộc công ty khác.
+        if (application.getJob() == null
+                || application.getJob().getCompany() == null
+                || !employerCompanyId.equals(application.getJob().getCompany().getId())) {
+            throw new AccessDeniedException("You do not have permission to update this job application");
+        }
         int updatedRows = jobApplicationRepository.updateStatusAndNotesById(
-                dto.status().name(), dto.notes(),dto.applicationId(), ApplicationUtility.getLoggedInUser());
+                dto.status().name(), dto.notes(), dto.applicationId(), employerEmail);
         return updatedRows > 0;
     }
 

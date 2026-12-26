@@ -14,9 +14,9 @@ public interface IJobService {
 
     JobDto createJob(JobDto jobDto, String employerEmail);
 
-    List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId);
+    List<JobApplicationDto> getApplicationsByJobForEmployer(Long jobId, String employerEmail);
 
-    boolean updateJobApplication(UpdateJobApplicationDto updateJobApplicationDto);
+    boolean updateJobApplication(UpdateJobApplicationDto updateJobApplicationDto, String employerEmail);
 
 
 

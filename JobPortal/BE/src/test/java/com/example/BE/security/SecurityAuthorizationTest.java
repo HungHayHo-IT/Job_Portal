@@ -23,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,6 +37,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -304,6 +306,23 @@ class SecurityAuthorizationTest {
         mockMvc.perform(get("/api/v1/users/profile/jobseeker").header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/users/job-applications/1/jobseeker").header("Authorization", auth))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void employerGets403WhenServiceRejectsCrossCompanyAccess() throws Exception {
+        String auth = bearer("employer@example.com", "ROLE_EMPLOYER");
+        when(jobService.getApplicationsByJobForEmployer(20L, "employer@example.com"))
+                .thenThrow(new AccessDeniedException("You do not have permission to view applications for this job"));
+        when(jobService.updateJobApplication(any(), eq("employer@example.com")))
+                .thenThrow(new AccessDeniedException("You do not have permission to update this job application"));
+
+        mockMvc.perform(get("/api/v1/jobs/applications/20/employer").header("Authorization", auth))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/v1/jobs/applications/employer")
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"applicationId\":200,\"status\":\"REJECTED\",\"notes\":\"x\"}"))
                 .andExpect(status().isForbidden());
     }
 
