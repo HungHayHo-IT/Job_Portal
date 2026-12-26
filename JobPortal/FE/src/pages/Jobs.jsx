@@ -1,26 +1,55 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { jobTitles, experienceLevels } from "../data/mockData";
 import { useJobs } from "../context/JobContext";
-import { useJobsData } from "../contexts/JobsDataContext";
 import { useAuth } from "../context/AuthContext";
-import RefreshButton from "../components/RefreshButton";
+import { fetchPublicJobs } from "../services/jobService";
 import ApplyJobModal from "../components/ApplyJobModal";
 import ConfirmationModal from "../components/ConfirmationModal";
 
+const JOBS_PER_PAGE = 20;
+const DEBOUNCE_MS = 350;
+const VALID_SORTS = ["recent", "salary-high", "salary-low", "company"];
+
 const Jobs = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [experienceFilter, setExperienceFilter] = useState("");
-  const [workTypeFilter, setWorkTypeFilter] = useState("");
-  const [salaryMinFilter, setSalaryMinFilter] = useState("");
-  const [remoteOnly, setRemoteOnly] = useState(false);
-  const [sortBy, setSortBy] = useState("recent");
-  const [currentPage, setCurrentPage] = useState(1);
-  const jobsPerPage = 20;
+
+  // Dùng URL query params làm nguồn sự thật duy nhất để copy/refresh URL giữ nguyên bộ lọc và trang.
+  // Hỗ trợ thêm param cũ (?search= từ Hero, ?company= từ CompanyDetail) để không làm gãy link nội bộ.
+  const urlQ =
+    searchParams.get("q") ||
+    searchParams.get("search") ||
+    searchParams.get("company") ||
+    "";
+  const urlLocation = searchParams.get("location") || "";
+  const categoryFilter = searchParams.get("category") || "";
+  const experienceFilter = searchParams.get("experienceLevel") || "";
+  const workTypeFilter = searchParams.get("workType") || "";
+  const salaryMinFilter = searchParams.get("salaryMin") || "";
+  const remoteOnly = searchParams.get("remote") === "true";
+  const rawSort = searchParams.get("sort") || "recent";
+  const sortBy = VALID_SORTS.includes(rawSort) ? rawSort : "recent";
+  const parsedPage = parseInt(searchParams.get("page") || "1", 10);
+  const currentPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+  // State cục bộ chỉ giữ giá trị đang gõ cho 3 ô nhập cần debounce.
+  const [searchInput, setSearchInput] = useState(urlQ);
+  const [locationInput, setLocationInput] = useState(urlLocation);
+  const [salaryMinInput, setSalaryMinInput] = useState(salaryMinFilter);
+  const lastCommittedRef = useRef({
+    q: urlQ,
+    location: urlLocation,
+    salaryMin: salaryMinFilter,
+  });
+
+  const [jobs, setJobs] = useState([]);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
   const [notification, setNotification] = useState(null);
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
@@ -33,108 +62,186 @@ const Jobs = () => {
     isJobApplied,
     isJobSaved,
     withdrawApplication,
-    getAllJobsSync,
   } = useJobs();
-  const {
-    jobs: apiJobs,
-    loading: jobsLoading,
-    error: jobsError,
-  } = useJobsData();
   const { isAuthenticated, isJobSeeker, isEmployer, user } = useAuth();
 
-  // Get all jobs including API jobs and user posted jobs
-  const allJobs = useMemo(() => {
-    return getAllJobsSync(apiJobs);
-  }, [apiJobs, getAllJobsSync]);
+  const updateUrlParams = useCallback(
+    (updates, { resetPage = false, replace = false } = {}) => {
+      // Đọc trực tiếp window.location.search thay vì searchParams trong closure render để khi đổi nhiều filter
+      // cùng lúc (hoặc ngay trước khi debounce chạy), các cập nhật không ghi đè mất tham số của nhau.
+      const next = new URLSearchParams(window.location.search);
+      const currentQ =
+        next.get("q") || next.get("search") || next.get("company") || "";
 
-  // Initialize filters from URL parameters
+      // Chuẩn hóa ?search= và ?company= sang ?q= nhưng vẫn giữ giá trị cũ nếu lần cập nhật này không đổi q.
+      if (!("q" in updates) && (next.has("search") || next.has("company"))) {
+        if (currentQ) next.set("q", currentQ);
+      }
+      next.delete("search");
+      next.delete("company");
+
+      Object.entries(updates).forEach(([key, value]) => {
+        if (
+          value === "" ||
+          value === null ||
+          value === undefined ||
+          value === false ||
+          (key === "sort" && value === "recent") ||
+          (key === "page" && Number(value) <= 1)
+        ) {
+          next.delete(key);
+        } else {
+          next.set(key, String(value));
+        }
+      });
+
+      if (resetPage) {
+        next.delete("page");
+      }
+
+      setSearchParams(next, { replace });
+    },
+    [setSearchParams]
+  );
+
+  // Đồng bộ ngược từ URL vào ô nhập khi URL đổi từ bên ngoài (Back/Forward, link Hero/CompanyDetail).
+  // So với lastCommittedRef để không ghi đè chữ người dùng đang gõ trong lúc debounce vừa commit.
   useEffect(() => {
-    const searchParam = searchParams.get("search");
-    const locationParam = searchParams.get("location");
-    const companyParam = searchParams.get("company");
+    if (urlQ !== lastCommittedRef.current.q) {
+      lastCommittedRef.current.q = urlQ;
+      setSearchInput(urlQ);
+    }
+    if (urlLocation !== lastCommittedRef.current.location) {
+      lastCommittedRef.current.location = urlLocation;
+      setLocationInput(urlLocation);
+    }
+    if (salaryMinFilter !== lastCommittedRef.current.salaryMin) {
+      lastCommittedRef.current.salaryMin = salaryMinFilter;
+      setSalaryMinInput(salaryMinFilter);
+    }
+  }, [urlQ, urlLocation, salaryMinFilter]);
 
-    if (searchParam) setSearchTerm(searchParam);
-    if (locationParam) setLocationFilter(locationParam);
-    if (companyParam) setSearchTerm(companyParam); // Search by company name
-  }, [searchParams]);
+  // Debounce 350ms cho 3 ô nhập text/số để tránh bắn request liên tục mỗi lần gõ phím.
+  useEffect(() => {
+    const nextQ = searchInput.trim();
+    const nextLocation = locationInput.trim();
+    const nextSalaryMin = salaryMinInput.trim();
 
-  const filteredJobs = useMemo(() => {
-    let filtered = allJobs.filter((job) => {
-      const matchesSearch =
-        job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        job.company.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesLocation =
-        !locationFilter ||
-        job.location.toLowerCase().includes(locationFilter.toLowerCase());
-      const matchesCategory =
-        !categoryFilter || job.category === categoryFilter;
-      const matchesExperience =
-        !experienceFilter || job.experienceLevel === experienceFilter;
-      const matchesWorkType =
-        !workTypeFilter || job.workType === workTypeFilter;
-      const matchesSalary =
-        !salaryMinFilter || job.salary.min >= parseInt(salaryMinFilter);
-      const matchesRemote = !remoteOnly || job.remote;
-
-      return (
-        matchesSearch &&
-        matchesLocation &&
-        matchesCategory &&
-        matchesExperience &&
-        matchesWorkType &&
-        matchesSalary &&
-        matchesRemote
-      );
-    });
-
-    // Sort filtered jobs
-    switch (sortBy) {
-      case "recent":
-        filtered.sort(
-          (a, b) => new Date(b.postedDate) - new Date(a.postedDate)
-        );
-        break;
-      case "salary-high":
-        filtered.sort((a, b) => b.salary.max - a.salary.max);
-        break;
-      case "salary-low":
-        filtered.sort((a, b) => a.salary.min - b.salary.min);
-        break;
-      case "company":
-        filtered.sort((a, b) => a.company.localeCompare(b.company));
-        break;
-      default:
-        break;
+    if (
+      nextQ === urlQ &&
+      nextLocation === urlLocation &&
+      nextSalaryMin === salaryMinFilter
+    ) {
+      return undefined;
     }
 
-    return filtered;
+    const timer = setTimeout(() => {
+      lastCommittedRef.current = {
+        q: nextQ,
+        location: nextLocation,
+        salaryMin: nextSalaryMin,
+      };
+      updateUrlParams(
+        {
+          q: nextQ,
+          location: nextLocation,
+          salaryMin: nextSalaryMin,
+        },
+        { resetPage: true, replace: true }
+      );
+    }, DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
   }, [
-    allJobs,
-    searchTerm,
-    locationFilter,
+    searchInput,
+    locationInput,
+    salaryMinInput,
+    urlQ,
+    urlLocation,
+    salaryMinFilter,
+    updateUrlParams,
+  ]);
+
+  // Tải danh sách job từ API phân trang server-side mỗi khi URL params thay đổi; hủy request cũ nếu đổi nhanh.
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    fetchPublicJobs(
+      {
+        q: urlQ,
+        location: urlLocation,
+        category: categoryFilter,
+        experienceLevel: experienceFilter,
+        workType: workTypeFilter,
+        salaryMin: salaryMinFilter,
+        remote: remoteOnly ? true : undefined,
+        sort: sortBy,
+        page: currentPage - 1,
+        size: JOBS_PER_PAGE,
+      },
+      controller.signal
+    )
+      .then((data) => {
+        setJobs(data.content);
+        setTotalElements(data.totalElements);
+        setTotalPages(data.totalPages);
+      })
+      .catch((err) => {
+        if (err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+          return;
+        }
+        setError(
+          err.response?.data?.message ||
+            "Failed to load jobs. Please try again later."
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [
+    urlQ,
+    urlLocation,
     categoryFilter,
     experienceFilter,
     workTypeFilter,
     salaryMinFilter,
     remoteOnly,
     sortBy,
+    currentPage,
+    refreshTick,
   ]);
 
-  const totalPages = Math.ceil(filteredJobs.length / jobsPerPage);
-  const paginatedJobs = filteredJobs.slice(
-    (currentPage - 1) * jobsPerPage,
-    currentPage * jobsPerPage
-  );
-
   const resetFilters = () => {
-    setSearchTerm("");
-    setLocationFilter("");
-    setCategoryFilter("");
-    setExperienceFilter("");
-    setWorkTypeFilter("");
-    setSalaryMinFilter("");
-    setRemoteOnly(false);
-    setCurrentPage(1);
+    lastCommittedRef.current = { q: "", location: "", salaryMin: "" };
+    setSearchInput("");
+    setLocationInput("");
+    setSalaryMinInput("");
+    setSearchParams({}, { replace: true });
+  };
+
+  const handlePageChange = (nextPage) => {
+    const clamped = Math.max(1, Math.min(nextPage, totalPages || 1));
+    updateUrlParams({ page: clamped });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const updateLocalApplicationsCount = (jobId, delta) => {
+    setJobs((prevJobs) =>
+      prevJobs.map((job) =>
+        job.id === jobId
+          ? {
+              ...job,
+              applicationsCount: Math.max((job.applicationsCount || 0) + delta, 0),
+            }
+          : job
+      )
+    );
   };
 
   const showNotification = (message, type = "success") => {
@@ -153,6 +260,7 @@ const Jobs = () => {
 
     const result = await applyForJob(selectedJob, coverLetter);
     if (result.success) {
+      updateLocalApplicationsCount(selectedJob.id, 1);
       showNotification(result.message, "success");
     } else {
       if (result.requiresProfile) {
@@ -177,6 +285,7 @@ const Jobs = () => {
 
     const result = await withdrawApplication(selectedJob.id);
     if (result.success) {
+      updateLocalApplicationsCount(selectedJob.id, -1);
       showNotification(result.message, "success");
     } else {
       showNotification(result.error, "error");
@@ -214,33 +323,14 @@ const Jobs = () => {
     }
   };
 
-  // Show loading state
-  if (jobsLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 pt-20 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">
-            Loading jobs...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Show error state
-  if (jobsError) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 pt-20 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-red-500 text-5xl mb-4">⚠️</div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-            Error Loading Jobs
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400">{jobsError}</p>
-        </div>
-      </div>
-    );
+  const rangeStart = jobs.length > 0 ? (currentPage - 1) * JOBS_PER_PAGE + 1 : 0;
+  const rangeEnd =
+    jobs.length > 0 ? Math.min(rangeStart + jobs.length - 1, totalElements) : 0;
+  const paginationStart = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+  const paginationEnd = Math.min(totalPages, paginationStart + 4);
+  const pageNumbers = [];
+  for (let p = paginationStart; p <= paginationEnd; p += 1) {
+    pageNumbers.push(p);
   }
 
   return (
@@ -260,11 +350,30 @@ const Jobs = () => {
               </span>
             </h1>
             <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto mb-6">
-              Explore {allJobs.length} job opportunities from top companies
+              Explore {totalElements} job opportunities from top companies
               worldwide
             </p>
             <div className="flex justify-center">
-              <RefreshButton />
+              <button
+                onClick={() => setRefreshTick((prev) => prev + 1)}
+                disabled={loading}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors bg-primary-600 hover:bg-primary-700 text-white disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <svg
+                  className={`w-5 h-5 ${loading ? "animate-spin" : ""}`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                  />
+                </svg>
+                <span>{loading ? "Refreshing..." : "Refresh"}</span>
+              </button>
             </div>
           </div>
 
@@ -292,8 +401,8 @@ const Jobs = () => {
                       type="text"
                       placeholder="Job title, company, or keywords..."
                       className="w-full pl-12 pr-4 py-4 border border-gray-200 dark:border-gray-600 rounded-2xl focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 text-lg"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
                     />
                   </div>
                 </div>
@@ -322,8 +431,8 @@ const Jobs = () => {
                       type="text"
                       placeholder="City, state, or country..."
                       className="w-full pl-12 pr-4 py-4 border border-gray-200 dark:border-gray-600 rounded-2xl focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 text-lg"
-                      value={locationFilter}
-                      onChange={(e) => setLocationFilter(e.target.value)}
+                      value={locationInput}
+                      onChange={(e) => setLocationInput(e.target.value)}
                     />
                   </div>
                 </div>
@@ -334,7 +443,9 @@ const Jobs = () => {
                 <select
                   className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500"
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  onChange={(e) =>
+                    updateUrlParams({ category: e.target.value }, { resetPage: true })
+                  }
                 >
                   <option value="">All Categories</option>
                   {Object.keys(jobTitles).map((category) => (
@@ -347,7 +458,12 @@ const Jobs = () => {
                 <select
                   className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500"
                   value={experienceFilter}
-                  onChange={(e) => setExperienceFilter(e.target.value)}
+                  onChange={(e) =>
+                    updateUrlParams(
+                      { experienceLevel: e.target.value },
+                      { resetPage: true }
+                    )
+                  }
                 >
                   <option value="">All Experience</option>
                   {experienceLevels.map((level) => (
@@ -360,7 +476,9 @@ const Jobs = () => {
                 <select
                   className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500"
                   value={workTypeFilter}
-                  onChange={(e) => setWorkTypeFilter(e.target.value)}
+                  onChange={(e) =>
+                    updateUrlParams({ workType: e.target.value }, { resetPage: true })
+                  }
                 >
                   <option value="">All Work Types</option>
                   <option value="Remote">Remote</option>
@@ -370,10 +488,11 @@ const Jobs = () => {
 
                 <input
                   type="number"
+                  min="0"
                   placeholder="Min Salary ($)"
                   className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500 placeholder-gray-500 dark:placeholder-gray-400"
-                  value={salaryMinFilter}
-                  onChange={(e) => setSalaryMinFilter(e.target.value)}
+                  value={salaryMinInput}
+                  onChange={(e) => setSalaryMinInput(e.target.value)}
                 />
               </div>
 
@@ -385,7 +504,12 @@ const Jobs = () => {
                       type="checkbox"
                       className="sr-only"
                       checked={remoteOnly}
-                      onChange={(e) => setRemoteOnly(e.target.checked)}
+                      onChange={(e) =>
+                        updateUrlParams(
+                          { remote: e.target.checked },
+                          { resetPage: true }
+                        )
+                      }
                     />
                     <div
                       className={`relative w-12 h-6 rounded-full transition-colors duration-300 ${
@@ -420,7 +544,9 @@ const Jobs = () => {
                   <select
                     className="px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
+                    onChange={(e) =>
+                      updateUrlParams({ sort: e.target.value }, { resetPage: true })
+                    }
                   >
                     <option value="recent">Most Recent</option>
                     <option value="salary-high">Salary: High to Low</option>
@@ -439,12 +565,12 @@ const Jobs = () => {
         <div className="mb-8 flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {filteredJobs.length} Jobs Found
+              {totalElements} Jobs Found
             </h2>
             <p className="text-gray-600 dark:text-gray-400">
-              Showing {(currentPage - 1) * jobsPerPage + 1}-
-              {Math.min(currentPage * jobsPerPage, filteredJobs.length)} of{" "}
-              {filteredJobs.length} results
+              {jobs.length > 0
+                ? `Showing ${rangeStart}-${rangeEnd} of ${totalElements} results`
+                : `Showing 0 of ${totalElements} results`}
             </p>
           </div>
         </div>
@@ -487,8 +613,44 @@ const Jobs = () => {
         )}
 
         {/* Job Cards */}
+        {loading ? (
+          <div className="py-16 text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+            <div className="animate-spin rounded-full h-12 w-12 border-2 border-gray-300 border-t-primary-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600 dark:text-gray-400">
+              Loading jobs...
+            </p>
+          </div>
+        ) : error ? (
+          <div className="py-12 px-6 text-center bg-white dark:bg-gray-800 rounded-2xl border border-red-200 dark:border-red-800">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+              Error Loading Jobs
+            </h3>
+            <p className="text-gray-600 dark:text-gray-400 mb-6">{error}</p>
+            <button
+              onClick={() => setRefreshTick((prev) => prev + 1)}
+              className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors"
+            >
+              Retry
+            </button>
+          </div>
+        ) : jobs.length === 0 ? (
+          <div className="py-12 px-6 text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+              No matching jobs found
+            </h3>
+            <p className="text-gray-600 dark:text-gray-400 mb-6">
+              Try adjusting your search keywords or filters.
+            </p>
+            <button
+              onClick={resetFilters}
+              className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors"
+            >
+              Clear All Filters
+            </button>
+          </div>
+        ) : (
         <div className="space-y-6">
-          {paginatedJobs.map((job, index) => (
+          {jobs.map((job, index) => (
             <div
               key={job.id}
               className="group bg-white dark:bg-gray-800 backdrop-blur-xl rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 p-8 border-2 border-gray-200 dark:border-gray-700 hover:border-primary-400 dark:hover:border-primary-600"
@@ -508,7 +670,7 @@ const Jobs = () => {
                         }}
                       />
                       <div className="text-xl font-bold text-primary-600 dark:text-primary-400 hidden w-12 h-12 items-center justify-center">
-                        {job.company.charAt(0)}
+                        {(job.company || "").charAt(0)}
                       </div>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -681,12 +843,13 @@ const Jobs = () => {
             </div>
           ))}
         </div>
+        )}
 
         {/* Pagination */}
-        {totalPages > 1 && (
+        {!loading && !error && totalPages > 1 && (
           <div className="flex justify-center items-center mt-12 space-x-2">
             <button
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+              onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
               className="px-4 py-2 rounded-xl text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -705,30 +868,23 @@ const Jobs = () => {
               </svg>
             </button>
 
-            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-              const pageNum = Math.max(1, currentPage - 2) + i;
-              if (pageNum > totalPages) return null;
-
-              return (
-                <button
-                  key={pageNum}
-                  onClick={() => setCurrentPage(pageNum)}
-                  className={`px-4 py-2 rounded-xl font-semibold transition-colors ${
-                    currentPage === pageNum
-                      ? "bg-primary-600 text-white"
-                      : "text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20"
-                  }`}
-                >
-                  {pageNum}
-                </button>
-              );
-            })}
+            {pageNumbers.map((pageNum) => (
+              <button
+                key={pageNum}
+                onClick={() => handlePageChange(pageNum)}
+                className={`px-4 py-2 rounded-xl font-semibold transition-colors ${
+                  currentPage === pageNum
+                    ? "bg-primary-600 text-white"
+                    : "text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20"
+                }`}
+              >
+                {pageNum}
+              </button>
+            ))}
 
             <button
-              onClick={() =>
-                setCurrentPage(Math.min(totalPages, currentPage + 1))
-              }
-              disabled={currentPage === totalPages}
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage >= totalPages}
               className="px-4 py-2 rounded-xl text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <svg
