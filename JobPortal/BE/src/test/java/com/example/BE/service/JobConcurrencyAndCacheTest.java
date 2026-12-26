@@ -87,10 +87,17 @@ class JobConcurrencyAndCacheTest {
 
     private final List<Long> createdJobIds = Collections.synchronizedList(new ArrayList<>());
     private final List<Long> createdUserIds = Collections.synchronizedList(new ArrayList<>());
+    private final List<Long> createdApplicationIds = Collections.synchronizedList(new ArrayList<>());
 
     // Dọn toàn bộ dữ liệu test và xóa cache sau mỗi test để không làm bẩn dữ liệu seed của jobportaldb.
     @AfterEach
     void cleanup() {
+        for (Long appId : createdApplicationIds) {
+            jdbcTemplate.update("DELETE FROM outbox_events WHERE aggregate_id = ?", appId);
+            jdbcTemplate.update("DELETE FROM application_status_history WHERE application_id = ?", appId);
+        }
+        createdApplicationIds.clear();
+
         for (Long jobId : createdJobIds) {
             jdbcTemplate.update("DELETE FROM job_applications WHERE job_id = ?", jobId);
             jdbcTemplate.update("DELETE FROM jobs WHERE id = ?", jobId);
@@ -163,6 +170,7 @@ class JobConcurrencyAndCacheTest {
         });
         assertEquals(threads, applyResults.size());
         for (JobApplicationDto dto : applyResults) {
+            createdApplicationIds.add(dto.id());
             assertNotNull(dto.job());
             assertNotNull(dto.job().companyName());
             assertNotNull(dto.job().applicationsCount());

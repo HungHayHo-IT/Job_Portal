@@ -7,6 +7,7 @@ import com.example.BE.exception.ApiExceptions.BadRequestException;
 import com.example.BE.exception.ApiExceptions.ConflictException;
 import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
+import com.example.BE.outbox.OutboxService;
 import com.example.BE.repository.*;
 import com.example.BE.user.mapper.UserMapper;
 import com.example.BE.user.service.IUserService;
@@ -35,6 +36,7 @@ public class UserServiceImpl implements IUserService {
     private final JobRepository jobRepository;
     private final JobApplicationRepository jobApplicationRepository;
     private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+    private final OutboxService outboxService;
     private JobPortalUser requireUserByEmail(String userEmail) {
         return jobPortalUserRepository.findJobPortalUserByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
@@ -188,6 +190,8 @@ public class UserServiceImpl implements IUserService {
         application.setStatus(ApplicationConstants.PENDING);
         application.setCoverLetter(applyJobRequestDto.coverLetter());
         JobApplication saved = jobApplicationRepository.save(application);
+        // Ghi mốc PENDING và sự kiện outbox trong cùng transaction để lỗi ghi outbox sẽ rollback luôn đơn ứng tuyển.
+        outboxService.recordApplicationSubmitted(saved);
         return userMapper.mapToJobApplicationDto(saved);
     }
 

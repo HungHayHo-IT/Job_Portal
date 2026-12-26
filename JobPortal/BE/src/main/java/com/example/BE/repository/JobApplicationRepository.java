@@ -25,8 +25,8 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     // Find applications by job ID
     List<JobApplication> findByJobIdOrderByAppliedAtAsc(Long jobId);
 
-    // Tải kèm job và company trong 1 truy vấn để kiểm tra quyền sở hữu (chống BOLA/IDOR).
-    @Query("SELECT ja FROM JobApplication ja JOIN FETCH ja.job j JOIN FETCH j.company WHERE ja.id = :id")
+    // Tải kèm job, company và user trong 1 truy vấn để kiểm tra quyền sở hữu và tạo payload outbox không phát sinh thêm SELECT lazy.
+    @Query("SELECT ja FROM JobApplication ja JOIN FETCH ja.job j JOIN FETCH j.company JOIN FETCH ja.user WHERE ja.id = :id")
     Optional<JobApplication> findByIdWithJobAndCompany(@Param("id") Long id);
 
     // Tải kèm user trong 1 truy vấn để kiểm tra quyền sở hữu đơn khi Job Seeker xem timeline.

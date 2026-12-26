@@ -5,6 +5,7 @@ import com.example.BE.entity.*;
 import com.example.BE.exception.ApiExceptions.BadRequestException;
 import com.example.BE.exception.ApiExceptions.ConflictException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
+import com.example.BE.outbox.OutboxService;
 import com.example.BE.repository.*;
 import com.example.BE.user.mapper.UserMapper;
 import com.example.BE.user.service.impl.UserServiceImpl;
@@ -49,6 +50,9 @@ class UserServiceImplTest {
 
     @Mock
     private ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+
+    @Mock
+    private OutboxService outboxService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -324,6 +328,7 @@ class UserServiceImplTest {
         assertEquals(dto, result);
         // Xác nhận service gọi query tăng counter atomic dưới DB thay vì cộng trên object trong RAM.
         verify(jobRepository).incrementApplicationsCount(1L);
+        verify(outboxService).recordApplicationSubmitted(application);
     }
 
     @Test
@@ -382,6 +387,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -394,6 +400,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -406,6 +413,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -418,6 +426,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -438,6 +447,7 @@ class UserServiceImplTest {
         assertEquals(dto, result);
         // Đảm bảo luồng nộp đơn hợp lệ có deadline tương lai cũng dùng atomic increment.
         verify(jobRepository).incrementApplicationsCount(1L);
+        verify(outboxService).recordApplicationSubmitted(application);
     }
 
     @Test
@@ -449,6 +459,7 @@ class UserServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -459,6 +470,7 @@ class UserServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> userService.applyForJob("missing@gmail.com", request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test

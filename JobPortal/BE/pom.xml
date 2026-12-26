@@ -200,6 +200,10 @@
 				<version>3.2.5</version>
 				<configuration>
 					<argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading</argLine>
+					<!-- Tắt OutboxRelayWorker nền khi chạy test Maven để các @SpringBootTest context khác không tranh chấp outbox_events. -->
+					<systemPropertyVariables>
+						<outbox.relay.enabled>false</outbox.relay.enabled>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 

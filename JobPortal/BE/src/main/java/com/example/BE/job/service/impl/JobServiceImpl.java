@@ -15,6 +15,7 @@ import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.IJobService;
 import com.example.BE.job.spec.JobSpecifications;
+import com.example.BE.outbox.OutboxService;
 import com.example.BE.repository.ApplicationStatusHistoryRepository;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
@@ -45,6 +46,7 @@ public class JobServiceImpl implements IJobService {
     private final JobMapper jobMapper;
     private final JobApplicationRepository jobApplicationRepository;
     private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+    private final OutboxService outboxService;
     private final JobRepository jobRepository;
     private final JobPortalUserRepository userRepository;
 
@@ -190,9 +192,21 @@ public class JobServiceImpl implements IJobService {
                 || !employerCompanyId.equals(application.getJob().getCompany().getId())) {
             throw new ForbiddenOperationException("You do not have permission to update this job application");
         }
+        String previousStatus = application.getStatus();
         int updatedRows = jobApplicationRepository.updateStatusAndNotesById(
                 dto.status().name(), dto.notes(), dto.applicationId(), employerEmail);
-        return updatedRows > 0;
+        if (updatedRows > 0) {
+            // Ghi lịch sử trạng thái và sự kiện outbox trong cùng transaction với thao tác cập nhật đơn.
+            outboxService.recordStatusUpdated(
+                    application,
+                    previousStatus,
+                    dto.status().name(),
+                    dto.notes(),
+                    employerEmail
+            );
+            return true;
+        }
+        return false;
     }
 
     // Chặn BOLA/IDOR: chỉ Employer thuộc đúng công ty đăng job mới được xem timeline ứng viên.

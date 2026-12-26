@@ -3,6 +3,9 @@ package com.example.BE.repository;
 import com.example.BE.entity.OutboxEvent;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -19,4 +22,15 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
     );
 
     long countByStatus(OutboxEvent.Status status);
+
+    // Chuyển PENDING -> PROCESSING nguyên tử để tránh nhiều worker xử lý trùng cùng 1 sự kiện.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE OutboxEvent e SET e.status = :processing, e.updatedAt = :now " +
+            "WHERE e.id = :id AND e.status = :pending")
+    int claimForProcessing(
+            @Param("id") Long id,
+            @Param("pending") OutboxEvent.Status pending,
+            @Param("processing") OutboxEvent.Status processing,
+            @Param("now") Instant now
+    );
 }

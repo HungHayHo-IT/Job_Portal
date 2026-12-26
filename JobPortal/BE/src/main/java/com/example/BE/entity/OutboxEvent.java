@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 // Không kế thừa BaseEntity vì outbox_events quản lý vòng đời retry thay vì các cột audit người dùng.
 @Getter
@@ -56,10 +57,10 @@ public class OutboxEvent {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    // Mặc định next_retry_at = now để bản ghi mới khớp ngay điều kiện truy vấn trên index (status, next_retry_at).
+    // Mặc định next_retry_at cắt về đầu giây để tránh MySQL TIMESTAMP làm tròn lên và khớp ngay index (status, next_retry_at).
     @PrePersist
     void prePersist() {
-        Instant now = Instant.now();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         if (status == null) {
             status = Status.PENDING;
         }
