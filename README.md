@@ -7,9 +7,9 @@ Full-stack recruitment platform built with Spring Boot 3.2.4 (Java 17), React 19
 
 ## Live Demo & Demo Accounts
 
-- **Web App (Vercel):** Pending live deploy — replace with `<your-vercel-url>`
-- **System Status:** `<your-vercel-url>/system-status`
-- **Backend Health:** `<your-render-url>/actuator/health`
+- **Web App (Vercel):** https://job-portal-fe-sooty.vercel.app
+- **System Status:** https://job-portal-fe-sooty.vercel.app/system-status
+- **Backend Health:** https://jobportal-backend-19ob.onrender.com/actuator/health
 
 Hosted on Render Free (`512MB RAM`); after 15 minutes of inactivity the first request wakes the server (~30–60s) and the UI automatically shows a waiting banner (`65s` Axios timeout).
 
@@ -87,7 +87,7 @@ Measured on `grafana/k6` (`20 VUs`, `30s`, no sleep) comparing the legacy unpagi
 | **Render Free (BE, 512MB)** | Docker image from `JobPortal/BE/Dockerfile`; env `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS=https://<vercel-url>`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` |
 | **TiDB Cloud Serverless** | Free cluster (MySQL 8 compatible); use TLS JDBC `DB_URL` (`sslMode`); verify Flyway `V1`–`V5` migration before opening traffic |
 | **Brevo Free** | Generate REST API key and verify sender email (`300` emails/day quota protected by Bucket4j) |
-| **GitHub Actions** | Set `vars.DOCKERHUB_USERNAME`, `secrets.DOCKERHUB_TOKEN`, `secrets.RENDER_DEPLOY_HOOK_URL`, and `vars.RENDER_SERVICE_URL` for `publish-image.yml` auto-deploy + `/actuator/health` smoke test |
+| **GitHub Actions** | Set `vars.DOCKERHUB_USERNAME`, `secrets.DOCKERHUB_TOKEN`, `secrets.RENDER_DEPLOY_HOOK_URL`, `vars.RENDER_SERVICE_URL`, `secrets.VERCEL_DEPLOY_HOOK_URL`, and `vars.VERCEL_APP_URL` for `publish-image.yml` auto-deploy + BE/FE smoke tests |
 
 ## Local Quality Checks
 

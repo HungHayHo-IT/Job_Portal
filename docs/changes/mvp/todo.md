@@ -432,11 +432,11 @@ Intent reference: [intent.md](./intent.md)
 
 **Acceptance criteria:**
 - [x] `JobPortal/FE/vercel.json` xử lý SPA rewrite đúng (refresh trang con trên Vercel trả `200`, không `404`). (cấu hình rewrite `/(.*)` -> `/index.html`, đã kiểm tra cú pháp JSON)
-- [x] Có đủ 2 ADR ngắn rõ bối cảnh, lựa chọn và đánh đổi; `README.md` gọn gàng (dưới ~250 dòng), có link Live Demo, bảng k6 thật và hướng dẫn chạy Docker Compose 3 bước. (link Live Demo tạm để placeholder chờ URL cloud thật)
-- [ ] Live smoke test pass trên URL thật: mở `/jobs`, lọc & refresh URL, đăng nhập 1-click cả 3 vai trò, thử apply/đổi trạng thái xem Timeline + Email, mở `/system-status` xác nhận `UP`. (chờ người dùng deploy thực tế lên Vercel/Render/TiDB/Brevo)
+- [x] Có đủ 2 ADR ngắn rõ bối cảnh, lựa chọn và đánh đổi; `README.md` gọn gàng (dưới ~250 dòng), có link Live Demo, bảng k6 thật và hướng dẫn chạy Docker Compose 3 bước. (đã điền URL thật Vercel `https://job-portal-fe-sooty.vercel.app` và Render `https://jobportal-backend-19ob.onrender.com`)
+- [ ] Live smoke test pass trên URL thật: mở `/jobs`, lọc & refresh URL, đăng nhập 1-click cả 3 vai trò, thử apply/đổi trạng thái xem Timeline + Email, mở `/system-status` xác nhận `UP`. (đã pass live trên Vercel + Render + TiDB: SPA rewrite 200 cho `/`, `/jobs`, `/jobs/12`, `/system-status`, `/login`; CORS hợp lệ; 114 job Technology phân trang; đăng nhập 3 vai trò demo + Timeline; DB UP 14ms; chờ người dùng xác nhận thêm luồng ghi/email Brevo nếu bật)
 
 **Verification:**
-- [ ] Manual check: kiểm tra mục Billing trên Render (`$0` Free instance), TiDB Cloud Serverless (Free tier) và Vercel sau khi deploy; gọi `curl https://<render-url>/actuator/health` trả `{"status":"UP"}`. (chờ người dùng deploy thực tế lên Vercel/Render/TiDB/Brevo)
+- [ ] Manual check: kiểm tra mục Billing trên Render (`$0` Free instance), TiDB Cloud Serverless (Free tier) và Vercel sau khi deploy; gọi `curl https://<render-url>/actuator/health` trả `{"status":"UP"}`. (đã xác nhận `GET https://jobportal-backend-19ob.onrender.com/actuator/health` trả `200` `{"status":"UP"}`; chờ người dùng xác nhận Billing `$0` trên Render/TiDB/Vercel và cấu hình Bước 5 GitHub Secrets)
 
 **Dependencies:** Tasks 9, 14, 15
 
