@@ -179,3 +179,40 @@ jobs:
           labels: ${{ steps.frontend-meta.outputs.labels }}
           cache-from: type=gha,scope=jobportal-frontend
           cache-to: type=gha,mode=max,scope=jobportal-frontend
+
+      - name: Trigger Vercel Deploy Hook
+        id: vercel-deploy
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "VERCEL_DEPLOY_HOOK_URL not configured; skipping Vercel deploy hook."
+            echo "triggered=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
+          echo "triggered=true" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test Vercel SPA routes
+        if: steps.vercel-deploy.outputs.triggered == 'true'
+        env:
+          VERCEL_APP_URL: ${{ vars.VERCEL_APP_URL }}
+        run: |
+          if [ -z "$VERCEL_APP_URL" ]; then
+            echo "VERCEL_APP_URL not configured; skipping Vercel smoke test."
+            exit 0
+          fi
+          BASE_URL="${VERCEL_APP_URL%/}"
+          sleep 15
+          for i in $(seq 1 18); do
+            HOME_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "${BASE_URL}/" || true)
+            STATUS_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "${BASE_URL}/system-status" || true)
+            if [ "$HOME_CODE" = "200" ] && [ "$STATUS_CODE" = "200" ]; then
+              echo "Vercel SPA smoke test passed on attempt ${i}."
+              exit 0
+            fi
+            echo "Attempt ${i}/18 got /=${HOME_CODE} /system-status=${STATUS_CODE}; retrying in 10s..."
+            sleep 10
+          done
+          echo "Vercel SPA smoke test failed after 18 attempts."
+          exit 1
