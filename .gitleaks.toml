@@ -1,0 +1,16 @@
+title = "Job Portal gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore gitignored local env files and build/dependency directories"
+paths = [
+  '''(^|/)\.env$''',
+  '''(^|/)\.env\.local$''',
+  '''(^|/)\.env\.(development|production|test)(\.local)?$''',
+  '''(^|/)JobPortal/BE/target/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)JobPortal/FE/dist/''',
+  '''(^|/)\.git/''',
+]

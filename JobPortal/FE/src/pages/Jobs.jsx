@@ -11,27 +11,402 @@ const JOBS_PER_PAGE = 20;
 const DEBOUNCE_MS = 350;
 const VALID_SORTS = ["recent", "salary-high", "salary-low", "company"];
 
+const getParam = (params, key) => params.get(key) || "";
+
+const resolveUrlQuery = (params) =>
+  params.get("q") || params.get("search") || params.get("company") || "";
+
+const readUrlFilters = (searchParams) => {
+  const rawSort = getParam(searchParams, "sort") || "recent";
+  const parsedPage = parseInt(getParam(searchParams, "page") || "1", 10);
+  return {
+    urlQ: resolveUrlQuery(searchParams),
+    urlLocation: getParam(searchParams, "location"),
+    categoryFilter: getParam(searchParams, "category"),
+    experienceFilter: getParam(searchParams, "experienceLevel"),
+    workTypeFilter: getParam(searchParams, "workType"),
+    salaryMinFilter: getParam(searchParams, "salaryMin"),
+    remoteOnly: searchParams.get("remote") === "true",
+    sortBy: VALID_SORTS.includes(rawSort) ? rawSort : "recent",
+    currentPage:
+      Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1,
+  };
+};
+
+const isEmptyFilterValue = (key, value) =>
+  value === "" ||
+  value === null ||
+  value === undefined ||
+  value === false ||
+  (key === "sort" && value === "recent") ||
+  (key === "page" && Number(value) <= 1);
+
+const formatSalary = (min, max) =>
+  `$${(min / 1000).toFixed(0)}k - $${(max / 1000).toFixed(0)}k`;
+
+const getTimeAgo = (dateString) => {
+  const diffInHours = Math.floor(
+    (new Date() - new Date(dateString)) / (1000 * 60 * 60)
+  );
+  if (diffInHours < 24) return `${diffInHours}h ago`;
+  return `${Math.floor(diffInHours / 24)}d ago`;
+};
+
+const getWorkTypeBadgeClass = (workType) => {
+  if (workType === "Remote") {
+    return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
+  }
+  if (workType === "Hybrid") {
+    return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300";
+  }
+  return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300";
+};
+
+const getApplyButtonState = (isAuthenticated, isJobSeeker, user) => {
+  const isIncomplete = isAuthenticated && isJobSeeker && !user?.profileComplete;
+  let label = "Quick Apply";
+  if (!isAuthenticated) {
+    label = "Login to Apply";
+  } else if (!isJobSeeker) {
+    label = "Job Seekers Only";
+  } else if (isIncomplete) {
+    label = "Complete Profile";
+  }
+  return {
+    disabled: isIncomplete,
+    label,
+    className: isIncomplete
+      ? "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400 cursor-not-allowed"
+      : "bg-gradient-to-r from-primary-600 to-purple-600 text-white hover:from-primary-700 hover:to-purple-700",
+  };
+};
+
+const getSaveButtonState = (isSaved, isAuthenticated, isJobSeeker) => {
+  if (isSaved) {
+    return {
+      label: "❤️ Saved",
+      className:
+        "border-red-500 bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400",
+    };
+  }
+  if (!isAuthenticated) {
+    return {
+      label: "❤️ Login to Save",
+      className:
+        "border-gray-200 text-gray-600 dark:border-gray-600 dark:text-gray-400",
+    };
+  }
+  if (!isJobSeeker) {
+    return {
+      label: "❤️ Job Seekers Only",
+      className:
+        "border-gray-200 text-gray-600 dark:border-gray-600 dark:text-gray-400",
+    };
+  }
+  return {
+    label: "❤️ Save",
+    className:
+      "border-gray-200 text-gray-700 dark:border-gray-600 dark:text-gray-300 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400",
+  };
+};
+
+const JobsNotification = ({ notification }) => {
+  if (!notification) return null;
+  const isSuccess = notification.type === "success";
+  return (
+    <div
+      className={`mb-6 p-4 rounded-xl border ${
+        isSuccess
+          ? "bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-200"
+          : "bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800 dark:text-red-200"
+      }`}
+    >
+      <div className="flex items-center">
+        <svg
+          className="w-5 h-5 mr-2"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d={
+              isSuccess
+                ? "M5 13l4 4L19 7"
+                : "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L12.732 4.5c-.77-.833-2.186-.833-2.954 0L2.857 16.5c-.77.833.192 2.5 1.732 2.5z"
+            }
+          />
+        </svg>
+        {notification.message}
+      </div>
+    </div>
+  );
+};
+
+const JobCardActions = ({
+  job,
+  isEmployer,
+  isAuthenticated,
+  isJobSeeker,
+  user,
+  isApplied,
+  isSaved,
+  onWithdraw,
+  onQuickApply,
+  onSaveToggle,
+  onRequireLogin,
+}) => {
+  const applyState = getApplyButtonState(isAuthenticated, isJobSeeker, user);
+  const saveState = getSaveButtonState(isSaved, isAuthenticated, isJobSeeker);
+
+  const handleApplyClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      onRequireLogin();
+      return;
+    }
+    onQuickApply(job);
+  };
+
+  const handleSaveClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      onRequireLogin();
+      return;
+    }
+    onSaveToggle(job);
+  };
+
+  return (
+    <div className="flex flex-col sm:flex-row lg:flex-col gap-2">
+      {!isEmployer && (
+        <>
+          {isApplied ? (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onWithdraw(job);
+              }}
+              className="px-4 py-2 rounded-xl font-semibold transition-colors text-sm border-2 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 hover:border-red-300 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+            >
+              Withdraw
+            </button>
+          ) : (
+            <button
+              onClick={handleApplyClick}
+              disabled={applyState.disabled}
+              className={`px-4 py-2 rounded-xl font-semibold transition-colors text-sm ${applyState.className}`}
+            >
+              {applyState.label}
+            </button>
+          )}
+
+          <button
+            onClick={handleSaveClick}
+            className={`px-4 py-2 rounded-xl font-semibold transition-colors text-sm border-2 ${saveState.className}`}
+          >
+            {saveState.label}
+          </button>
+        </>
+      )}
+
+      <Link
+        to={`/jobs/${job.id}`}
+        className="px-4 py-2 border border-primary-600 text-primary-600 dark:text-primary-400 rounded-xl hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors font-semibold text-center text-sm"
+      >
+        View Details
+      </Link>
+    </div>
+  );
+};
+
+const JobCard = ({ job, index, ...actionProps }) => (
+  <div
+    className="group bg-white dark:bg-gray-800 backdrop-blur-xl rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 p-8 border-2 border-gray-200 dark:border-gray-700 hover:border-primary-400 dark:hover:border-primary-600"
+    style={{ animationDelay: `${index * 50}ms` }}
+  >
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between">
+      <div className="flex-1">
+        <div className="flex items-start space-x-4 mb-4">
+          <div className="p-3 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 rounded-2xl w-16 h-16 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+            <img
+              src={job.companyLogo}
+              alt={`${job.company} logo`}
+              className="w-12 h-12 object-contain"
+              onError={(e) => {
+                e.target.style.display = "none";
+                e.target.nextSibling.style.display = "flex";
+              }}
+            />
+            <div className="text-xl font-bold text-primary-600 dark:text-primary-400 hidden w-12 h-12 items-center justify-center">
+              {(job.company || "").charAt(0)}
+            </div>
+          </div>
+          <div className="flex-1 min-w-0">
+            <Link to={`/jobs/${job.id}`} className="block mb-2">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                {job.title}
+              </h3>
+            </Link>
+            <div className="flex flex-wrap items-center text-gray-600 dark:text-gray-400 space-x-4 mb-3">
+              <span className="font-semibold">{job.company}</span>
+              <span>•</span>
+              <span className="flex items-center">
+                <svg
+                  className="w-4 h-4 mr-1"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                </svg>
+                {job.location}
+              </span>
+              <span>•</span>
+              <span>{job.jobType}</span>
+            </div>
+            <div className="flex flex-wrap gap-2 mb-4">
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-semibold ${getWorkTypeBadgeClass(job.workType)}`}
+              >
+                {job.workType}
+              </span>
+              <span className="bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300 px-3 py-1 rounded-full text-xs font-semibold">
+                {job.category}
+              </span>
+              <span className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 px-3 py-1 rounded-full text-xs font-semibold">
+                {job.experienceLevel}
+              </span>
+              {job.featured && (
+                <span className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 px-3 py-1 rounded-full text-xs font-semibold">
+                  ⭐ Featured
+                </span>
+              )}
+              {job.urgent && (
+                <span className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 px-3 py-1 rounded-full text-xs font-semibold">
+                  🔥 Urgent
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="lg:text-right lg:ml-8">
+        <div className="text-2xl font-black bg-gradient-to-r from-primary-600 to-purple-600 bg-clip-text text-transparent mb-2">
+          {formatSalary(job.salary.min, job.salary.max)}
+        </div>
+        <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+          {getTimeAgo(job.postedDate)} • {job.applicationsCount} applicants
+        </div>
+
+        <JobCardActions job={job} {...actionProps} />
+      </div>
+    </div>
+  </div>
+);
+
+const JobsListSection = ({
+  loading,
+  error,
+  jobs,
+  onRetry,
+  onResetFilters,
+  actionProps,
+  isJobApplied,
+  isJobSaved,
+}) => {
+  if (loading) {
+    return (
+      <div className="py-16 text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-gray-300 border-t-primary-600 mx-auto"></div>
+        <p className="mt-4 text-gray-600 dark:text-gray-400">Loading jobs...</p>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="py-12 px-6 text-center bg-white dark:bg-gray-800 rounded-2xl border border-red-200 dark:border-red-800">
+        <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+          Error Loading Jobs
+        </h3>
+        <p className="text-gray-600 dark:text-gray-400 mb-6">{error}</p>
+        <button
+          onClick={onRetry}
+          className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+  if (jobs.length === 0) {
+    return (
+      <div className="py-12 px-6 text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
+        <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+          No matching jobs found
+        </h3>
+        <p className="text-gray-600 dark:text-gray-400 mb-6">
+          Try adjusting your search keywords or filters.
+        </p>
+        <button
+          onClick={onResetFilters}
+          className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors"
+        >
+          Clear All Filters
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      {jobs.map((job, index) => (
+        <JobCard
+          key={job.id}
+          job={job}
+          index={index}
+          {...actionProps}
+          isApplied={isJobApplied(job.id)}
+          isSaved={isJobSaved(job.id)}
+        />
+      ))}
+    </div>
+  );
+};
+
 const Jobs = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   // Dùng URL query params làm nguồn sự thật duy nhất để copy/refresh URL giữ nguyên bộ lọc và trang.
   // Hỗ trợ thêm param cũ (?search= từ Hero, ?company= từ CompanyDetail) để không làm gãy link nội bộ.
-  const urlQ =
-    searchParams.get("q") ||
-    searchParams.get("search") ||
-    searchParams.get("company") ||
-    "";
-  const urlLocation = searchParams.get("location") || "";
-  const categoryFilter = searchParams.get("category") || "";
-  const experienceFilter = searchParams.get("experienceLevel") || "";
-  const workTypeFilter = searchParams.get("workType") || "";
-  const salaryMinFilter = searchParams.get("salaryMin") || "";
-  const remoteOnly = searchParams.get("remote") === "true";
-  const rawSort = searchParams.get("sort") || "recent";
-  const sortBy = VALID_SORTS.includes(rawSort) ? rawSort : "recent";
-  const parsedPage = parseInt(searchParams.get("page") || "1", 10);
-  const currentPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const {
+    urlQ,
+    urlLocation,
+    categoryFilter,
+    experienceFilter,
+    workTypeFilter,
+    salaryMinFilter,
+    remoteOnly,
+    sortBy,
+    currentPage,
+  } = readUrlFilters(searchParams);
 
   // State cục bộ chỉ giữ giá trị đang gõ cho 3 ô nhập cần debounce.
   const [searchInput, setSearchInput] = useState(urlQ);
@@ -81,14 +456,7 @@ const Jobs = () => {
       next.delete("company");
 
       Object.entries(updates).forEach(([key, value]) => {
-        if (
-          value === "" ||
-          value === null ||
-          value === undefined ||
-          value === false ||
-          (key === "sort" && value === "recent") ||
-          (key === "page" && Number(value) <= 1)
-        ) {
+        if (isEmptyFilterValue(key, value)) {
           next.delete(key);
         } else {
           next.set(key, String(value));
@@ -237,7 +605,10 @@ const Jobs = () => {
         job.id === jobId
           ? {
               ...job,
-              applicationsCount: Math.max((job.applicationsCount || 0) + delta, 0),
+              applicationsCount: Math.max(
+                (job.applicationsCount || 0) + delta,
+                0
+              ),
             }
           : job
       )
@@ -306,32 +677,38 @@ const Jobs = () => {
     }
   };
 
-  const formatSalary = (min, max) => {
-    return `$${(min / 1000).toFixed(0)}k - $${(max / 1000).toFixed(0)}k`;
+  const handleRequireLogin = () => {
+    navigate("/login", { state: { from: { pathname: "/jobs" } } });
   };
 
-  const getTimeAgo = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInHours = Math.floor((now - date) / (1000 * 60 * 60));
-
-    if (diffInHours < 24) {
-      return `${diffInHours}h ago`;
-    } else {
-      const diffInDays = Math.floor(diffInHours / 24);
-      return `${diffInDays}d ago`;
-    }
-  };
-
-  const rangeStart = jobs.length > 0 ? (currentPage - 1) * JOBS_PER_PAGE + 1 : 0;
+  const rangeStart =
+    jobs.length > 0 ? (currentPage - 1) * JOBS_PER_PAGE + 1 : 0;
   const rangeEnd =
     jobs.length > 0 ? Math.min(rangeStart + jobs.length - 1, totalElements) : 0;
-  const paginationStart = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+  const paginationStart = Math.max(
+    1,
+    Math.min(currentPage - 2, totalPages - 4)
+  );
   const paginationEnd = Math.min(totalPages, paginationStart + 4);
   const pageNumbers = [];
   for (let p = paginationStart; p <= paginationEnd; p += 1) {
     pageNumbers.push(p);
   }
+  const showingText =
+    jobs.length > 0
+      ? `Showing ${rangeStart}-${rangeEnd} of ${totalElements} results`
+      : `Showing 0 of ${totalElements} results`;
+  const showPagination = !loading && !error && totalPages > 1;
+  const cardActionProps = {
+    isEmployer,
+    isAuthenticated,
+    isJobSeeker,
+    user,
+    onWithdraw: handleWithdraw,
+    onQuickApply: handleQuickApply,
+    onSaveToggle: handleSaveToggle,
+    onRequireLogin: handleRequireLogin,
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-800 pt-20">
@@ -444,7 +821,10 @@ const Jobs = () => {
                   className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500"
                   value={categoryFilter}
                   onChange={(e) =>
-                    updateUrlParams({ category: e.target.value }, { resetPage: true })
+                    updateUrlParams(
+                      { category: e.target.value },
+                      { resetPage: true }
+                    )
                   }
                 >
                   <option value="">All Categories</option>
@@ -477,7 +857,10 @@ const Jobs = () => {
                   className="px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-4 focus:ring-primary-500/20 focus:border-primary-500"
                   value={workTypeFilter}
                   onChange={(e) =>
-                    updateUrlParams({ workType: e.target.value }, { resetPage: true })
+                    updateUrlParams(
+                      { workType: e.target.value },
+                      { resetPage: true }
+                    )
                   }
                 >
                   <option value="">All Work Types</option>
@@ -545,7 +928,10 @@ const Jobs = () => {
                     className="px-3 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                     value={sortBy}
                     onChange={(e) =>
-                      updateUrlParams({ sort: e.target.value }, { resetPage: true })
+                      updateUrlParams(
+                        { sort: e.target.value },
+                        { resetPage: true }
+                      )
                     }
                   >
                     <option value="recent">Most Recent</option>
@@ -567,286 +953,27 @@ const Jobs = () => {
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
               {totalElements} Jobs Found
             </h2>
-            <p className="text-gray-600 dark:text-gray-400">
-              {jobs.length > 0
-                ? `Showing ${rangeStart}-${rangeEnd} of ${totalElements} results`
-                : `Showing 0 of ${totalElements} results`}
-            </p>
+            <p className="text-gray-600 dark:text-gray-400">{showingText}</p>
           </div>
         </div>
 
         {/* Notification */}
-        {notification && (
-          <div
-            className={`mb-6 p-4 rounded-xl border ${
-              notification.type === "success"
-                ? "bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-200"
-                : "bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800 dark:text-red-200"
-            }`}
-          >
-            <div className="flex items-center">
-              <svg
-                className="w-5 h-5 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                {notification.type === "success" ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                ) : (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L12.732 4.5c-.77-.833-2.186-.833-2.954 0L2.857 16.5c-.77.833.192 2.5 1.732 2.5z"
-                  />
-                )}
-              </svg>
-              {notification.message}
-            </div>
-          </div>
-        )}
+        <JobsNotification notification={notification} />
 
         {/* Job Cards */}
-        {loading ? (
-          <div className="py-16 text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
-            <div className="animate-spin rounded-full h-12 w-12 border-2 border-gray-300 border-t-primary-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600 dark:text-gray-400">
-              Loading jobs...
-            </p>
-          </div>
-        ) : error ? (
-          <div className="py-12 px-6 text-center bg-white dark:bg-gray-800 rounded-2xl border border-red-200 dark:border-red-800">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-              Error Loading Jobs
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">{error}</p>
-            <button
-              onClick={() => setRefreshTick((prev) => prev + 1)}
-              className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors"
-            >
-              Retry
-            </button>
-          </div>
-        ) : jobs.length === 0 ? (
-          <div className="py-12 px-6 text-center bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-              No matching jobs found
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
-              Try adjusting your search keywords or filters.
-            </p>
-            <button
-              onClick={resetFilters}
-              className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold transition-colors"
-            >
-              Clear All Filters
-            </button>
-          </div>
-        ) : (
-        <div className="space-y-6">
-          {jobs.map((job, index) => (
-            <div
-              key={job.id}
-              className="group bg-white dark:bg-gray-800 backdrop-blur-xl rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 p-8 border-2 border-gray-200 dark:border-gray-700 hover:border-primary-400 dark:hover:border-primary-600"
-              style={{ animationDelay: `${index * 50}ms` }}
-            >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between">
-                <div className="flex-1">
-                  <div className="flex items-start space-x-4 mb-4">
-                    <div className="p-3 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 rounded-2xl w-16 h-16 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                      <img
-                        src={job.companyLogo}
-                        alt={`${job.company} logo`}
-                        className="w-12 h-12 object-contain"
-                        onError={(e) => {
-                          e.target.style.display = "none";
-                          e.target.nextSibling.style.display = "flex";
-                        }}
-                      />
-                      <div className="text-xl font-bold text-primary-600 dark:text-primary-400 hidden w-12 h-12 items-center justify-center">
-                        {(job.company || "").charAt(0)}
-                      </div>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <Link to={`/jobs/${job.id}`} className="block mb-2">
-                        <h3 className="text-xl font-bold text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                          {job.title}
-                        </h3>
-                      </Link>
-                      <div className="flex flex-wrap items-center text-gray-600 dark:text-gray-400 space-x-4 mb-3">
-                        <span className="font-semibold">{job.company}</span>
-                        <span>•</span>
-                        <span className="flex items-center">
-                          <svg
-                            className="w-4 h-4 mr-1"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                            />
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                            />
-                          </svg>
-                          {job.location}
-                        </span>
-                        <span>•</span>
-                        <span>{job.jobType}</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2 mb-4">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                            job.workType === "Remote"
-                              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-                              : job.workType === "Hybrid"
-                              ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-                              : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
-                          }`}
-                        >
-                          {job.workType}
-                        </span>
-                        <span className="bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300 px-3 py-1 rounded-full text-xs font-semibold">
-                          {job.category}
-                        </span>
-                        <span className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 px-3 py-1 rounded-full text-xs font-semibold">
-                          {job.experienceLevel}
-                        </span>
-                        {job.featured && (
-                          <span className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 px-3 py-1 rounded-full text-xs font-semibold">
-                            ⭐ Featured
-                          </span>
-                        )}
-                        {job.urgent && (
-                          <span className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 px-3 py-1 rounded-full text-xs font-semibold">
-                            🔥 Urgent
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="lg:text-right lg:ml-8">
-                  <div className="text-2xl font-black bg-gradient-to-r from-primary-600 to-purple-600 bg-clip-text text-transparent mb-2">
-                    {formatSalary(job.salary.min, job.salary.max)}
-                  </div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                    {getTimeAgo(job.postedDate)} • {job.applicationsCount}{" "}
-                    applicants
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-col sm:flex-row lg:flex-col gap-2">
-                    {!isEmployer && (
-                      <>
-                        {isJobApplied(job.id) ? (
-                          <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleWithdraw(job);
-                            }}
-                            className="px-4 py-2 rounded-xl font-semibold transition-colors text-sm border-2 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 hover:border-red-300 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          >
-                            Withdraw
-                          </button>
-                        ) : (
-                          <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              if (!isAuthenticated) {
-                                navigate("/login", {
-                                  state: { from: { pathname: "/jobs" } },
-                                });
-                                return;
-                              }
-                              handleQuickApply(job);
-                            }}
-                            disabled={
-                              isAuthenticated &&
-                              isJobSeeker &&
-                              !user?.profileComplete
-                            }
-                            className={`px-4 py-2 rounded-xl font-semibold transition-colors text-sm ${
-                              isAuthenticated &&
-                              isJobSeeker &&
-                              !user?.profileComplete
-                                ? "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400 cursor-not-allowed"
-                                : "bg-gradient-to-r from-primary-600 to-purple-600 text-white hover:from-primary-700 hover:to-purple-700"
-                            }`}
-                          >
-                            {!isAuthenticated
-                              ? "Login to Apply"
-                              : !isJobSeeker
-                              ? "Job Seekers Only"
-                              : !user?.profileComplete
-                              ? "Complete Profile"
-                              : "Quick Apply"}
-                          </button>
-                        )}
-
-                        <button
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            if (!isAuthenticated) {
-                              navigate("/login", {
-                                state: { from: { pathname: "/jobs" } },
-                              });
-                              return;
-                            }
-                            handleSaveToggle(job);
-                          }}
-                          className={`px-4 py-2 rounded-xl font-semibold transition-colors text-sm border-2 ${
-                            isJobSaved(job.id)
-                              ? "border-red-500 bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400"
-                              : !isAuthenticated || !isJobSeeker
-                              ? "border-gray-200 text-gray-600 dark:border-gray-600 dark:text-gray-400"
-                              : "border-gray-200 text-gray-700 dark:border-gray-600 dark:text-gray-300 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400"
-                          }`}
-                        >
-                          {isJobSaved(job.id)
-                            ? "❤️ Saved"
-                            : !isAuthenticated
-                            ? "❤️ Login to Save"
-                            : !isJobSeeker
-                            ? "❤️ Job Seekers Only"
-                            : "❤️ Save"}
-                        </button>
-                      </>
-                    )}
-
-                    <Link
-                      to={`/jobs/${job.id}`}
-                      className="px-4 py-2 border border-primary-600 text-primary-600 dark:text-primary-400 rounded-xl hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors font-semibold text-center text-sm"
-                    >
-                      View Details
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-        )}
+        <JobsListSection
+          loading={loading}
+          error={error}
+          jobs={jobs}
+          onRetry={() => setRefreshTick((prev) => prev + 1)}
+          onResetFilters={resetFilters}
+          actionProps={cardActionProps}
+          isJobApplied={isJobApplied}
+          isJobSaved={isJobSaved}
+        />
 
         {/* Pagination */}
-        {!loading && !error && totalPages > 1 && (
+        {showPagination && (
           <div className="flex justify-center items-center mt-12 space-x-2">
             <button
               onClick={() => handlePageChange(currentPage - 1)}

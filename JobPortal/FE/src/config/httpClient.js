@@ -43,7 +43,10 @@ const isPublicEndpoint = (url) => {
       url.startsWith(endpoint + "?")
     );
   });
-  return matchesStatic || PUBLIC_ENDPOINT_PATTERNS.some((pattern) => pattern.test(url));
+  return (
+    matchesStatic ||
+    PUBLIC_ENDPOINT_PATTERNS.some((pattern) => pattern.test(url))
+  );
 };
 
 /**

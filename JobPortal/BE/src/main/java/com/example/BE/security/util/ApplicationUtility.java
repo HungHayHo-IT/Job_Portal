@@ -7,6 +7,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 public class ApplicationUtility {
 
+    private ApplicationUtility() {
+    }
+
     public static String getLoggedInUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
@@ -23,6 +26,5 @@ public class ApplicationUtility {
         }
         return username;
     }
-
 
 }

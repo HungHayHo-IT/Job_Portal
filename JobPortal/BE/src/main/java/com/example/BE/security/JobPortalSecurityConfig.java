@@ -1,6 +1,7 @@
 package com.example.BE.security;
 
 import com.example.BE.security.filter.JwtTokenValidatorFilter;
+import com.example.BE.security.filter.RateLimitFilter;
 import com.example.BE.security.util.CorsProperties;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
@@ -52,21 +53,25 @@ public class JobPortalSecurityConfig {
                     requests.anyRequest().authenticated();
                 })
                 // Gắn JWT filter trước bước kiểm tra xác thực mặc định của Spring.
-                .addFilterBefore(new JwtTokenValidatorFilter(PathConfig.publicPath(), environment), BasicAuthenticationFilter.class)
+                .addFilterBefore(new JwtTokenValidatorFilter(PathConfig.publicPath(), environment),
+                        BasicAuthenticationFilter.class)
+                // Chạy sau JwtTokenValidatorFilter để lấy được email user đã xác thực cho route apply/đổi trạng thái, đồng thời vẫn chặn IP ở /api/v1/auth/**.
+                .addFilterAfter(new RateLimitFilter(environment), JwtTokenValidatorFilter.class)
                 .exceptionHandling(exception -> exception
                         // 403: đã đăng nhập nhưng không đủ quyền (sai role).
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.getWriter().write("{\"error\": \"Access Denied\", \"message\": \"You don't have permission to access this resource\"}");
+                            response.getWriter().write(
+                                    "{\"error\": \"Access Denied\", \"message\": \"You don't have permission to access this resource\"}");
                         })
                         // 401: chưa đăng nhập hoặc thiếu thông tin xác thực.
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Authentication is required to access this resource\"}");
-                        })
-                )
+                            response.getWriter().write(
+                                    "{\"error\": \"Unauthorized\", \"message\": \"Authentication is required to access this resource\"}");
+                        }))
                 // Tắt formLogin và httpBasic vì hệ thống chỉ đăng nhập qua /api/v1/auth/login/public + JWT.
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable);

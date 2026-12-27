@@ -24,9 +24,9 @@ import java.time.Instant;
 @EntityListeners(AuditingEntityListener.class)
 public class BaseEntity {
 
-    @CreatedDate  // Tự động set khi entity được persist lần đầu
-    @CreationTimestamp// Hibernate annotation, tương tự @CreatedDate
-    @Column(name = "CREATED_AT", nullable = false,updatable = false) //updatable = false
+    @CreatedDate // Tự động set khi entity được persist lần đầu
+    @CreationTimestamp // Hibernate annotation, tương tự @CreatedDate
+    @Column(name = "CREATED_AT", nullable = false, updatable = false) //updatable = false
     private Instant createdAt;
 
     @CreatedBy // Tự động set người tạo
@@ -35,11 +35,11 @@ public class BaseEntity {
 
     @LastModifiedDate // Tự động update mỗi khi entity thay đổi
     @UpdateTimestamp
-    @Column(name = "UPDATED_AT",insertable = false)
+    @Column(name = "UPDATED_AT", insertable = false)
     private Instant updatedAt;
 
     @LastModifiedBy // Tự động set người sửa cuối cùng
-    @Column(name = "UPDATED_BY", length = 20,insertable = false)
-    private String updatedBy;//Lưu người thực hiện cập nhật cuối cùng
+    @Column(name = "UPDATED_BY", length = 20, insertable = false)
+    private String updatedBy; //Lưu người thực hiện cập nhật cuối cùng
 
 }

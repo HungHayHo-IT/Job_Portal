@@ -1,0 +1,37 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: gitleaks
+      run: gitleaks protect --staged --redact --no-banner
+
+    - name: fe-format
+      glob:
+        - "JobPortal/FE/src/*.{js,jsx,css}"
+        - "JobPortal/FE/src/**/*.{js,jsx,css}"
+        - "JobPortal/FE/eslint.config.js"
+        - "JobPortal/FE/vite.config.js"
+      stage_fixed: true
+      run: node scripts/lefthook-tasks.mjs fe-format {staged_files}
+
+    - name: fe-lint
+      glob:
+        - "JobPortal/FE/*.{js,jsx}"
+        - "JobPortal/FE/**/*.{js,jsx}"
+      run: node scripts/lefthook-tasks.mjs fe-lint {staged_files}
+
+    - name: fe-build
+      glob:
+        - "JobPortal/FE/*.{js,jsx,css,html,json}"
+        - "JobPortal/FE/**/*.{js,jsx,css,html,json}"
+      run: node scripts/lefthook-tasks.mjs fe-build
+
+    - name: be-format
+      glob: "JobPortal/BE/**/*.java"
+      stage_fixed: true
+      run: node scripts/lefthook-tasks.mjs be-format {staged_files}
+
+    - name: be-lint-and-compile
+      glob:
+        - "JobPortal/BE/*.xml"
+        - "JobPortal/BE/**/*.{java,xml}"
+      run: node scripts/lefthook-tasks.mjs be-check

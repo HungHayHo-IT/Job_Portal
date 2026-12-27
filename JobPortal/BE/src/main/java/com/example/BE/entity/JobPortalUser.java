@@ -9,7 +9,6 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import java.io.Serializable;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -21,12 +20,12 @@ public class JobPortalUser extends BaseEntity implements Serializable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id" , nullable = false)
+    @Column(name = "id", nullable = false)
     private Long id;
 
     @Size(max = 255)
     @NotNull
-    @Column(name = "name" ,nullable = false)
+    @Column(name = "name", nullable = false)
     private String name;
 
     @Size(max = 255)
@@ -34,19 +33,17 @@ public class JobPortalUser extends BaseEntity implements Serializable {
     @Column(name = "email", nullable = false)
     private String email;
 
-
     @Size(max = 500)
     @NotNull
     @Column(name = "password_hash", nullable = false, length = 500)
     private String passwordHash;
 
-
     @Size(max = 20)
     @Column(name = "mobile_number", length = 20)
     private String mobileNumber;
 
-    @ManyToOne(fetch = FetchType.EAGER , optional = false)
-    @JoinColumn(name = "role_id" , nullable = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "role_id", nullable = false)
     private Role role;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -58,7 +55,8 @@ public class JobPortalUser extends BaseEntity implements Serializable {
     private Profile profile;
 
     @ManyToMany
-    @JoinTable(name = "saved_jobs" , joinColumns = {@JoinColumn(name = "user_id")},inverseJoinColumns = {@JoinColumn(name = "job_id")})
+    @JoinTable(name = "saved_jobs", joinColumns = {@JoinColumn(name = "user_id")}, inverseJoinColumns = {
+            @JoinColumn(name = "job_id")})
     private Set<Job> savedJobs = new LinkedHashSet<>();
 
     @OneToMany(mappedBy = "user")

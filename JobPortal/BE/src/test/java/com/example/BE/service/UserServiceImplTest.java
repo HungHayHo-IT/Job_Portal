@@ -1,10 +1,12 @@
 package com.example.BE.service;
+
 import com.example.BE.constants.ApplicationConstants;
 import com.example.BE.dto.*;
 import com.example.BE.entity.*;
 import com.example.BE.exception.ApiExceptions.BadRequestException;
 import com.example.BE.exception.ApiExceptions.ConflictException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
+import com.example.BE.outbox.OutboxService;
 import com.example.BE.repository.*;
 import com.example.BE.user.mapper.UserMapper;
 import com.example.BE.user.service.impl.UserServiceImpl;
@@ -46,6 +48,12 @@ class UserServiceImplTest {
 
     @Mock
     private JobApplicationRepository jobApplicationRepository;
+
+    @Mock
+    private ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+
+    @Mock
+    private OutboxService outboxService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -147,11 +155,9 @@ class UserServiceImplTest {
 
         ProfileDto dto = mock(ProfileDto.class);
 
-        MultipartFile picture =
-                new MockMultipartFile("file", "pic.jpg", "image/jpeg", "abc".getBytes());
+        MultipartFile picture = new MockMultipartFile("file", "pic.jpg", "image/jpeg", "abc".getBytes());
 
-        MultipartFile resume =
-                new MockMultipartFile("file", "cv.pdf", "application/pdf", "xyz".getBytes());
+        MultipartFile resume = new MockMultipartFile("file", "cv.pdf", "application/pdf", "xyz".getBytes());
 
         when(jobPortalUserRepository.findJobPortalUserByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
@@ -168,8 +174,7 @@ class UserServiceImplTest {
                 user.getEmail(),
                 profileJson,
                 picture,
-                resume
-        );
+                resume);
 
         // Assert
         assertEquals(dto, result);
@@ -294,8 +299,7 @@ class UserServiceImplTest {
     @Test
     void testApplyForJob() {
         // Arrange
-        ApplyJobRequestDto request =
-                new ApplyJobRequestDto(1L, "I am interested");
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "I am interested");
 
         JobApplication application = new JobApplication();
 
@@ -314,13 +318,13 @@ class UserServiceImplTest {
         when(userMapper.mapToJobApplicationDto(application)).thenReturn(dto);
 
         // Act
-        JobApplicationDto result =
-                userService.applyForJob(user.getEmail(), request);
+        JobApplicationDto result = userService.applyForJob(user.getEmail(), request);
 
         // Assert
         assertEquals(dto, result);
         // Xác nhận service gọi query tăng counter atomic dưới DB thay vì cộng trên object trong RAM.
         verify(jobRepository).incrementApplicationsCount(1L);
+        verify(outboxService).recordApplicationSubmitted(application);
     }
 
     @Test
@@ -362,8 +366,7 @@ class UserServiceImplTest {
         when(userMapper.mapToJobApplicationDto(application)).thenReturn(dto);
 
         // Act
-        List<JobApplicationDto> result =
-                userService.getJobSeekerApplications(user.getEmail());
+        List<JobApplicationDto> result = userService.getJobSeekerApplications(user.getEmail());
 
         // Assert
         assertEquals(1, result.size());
@@ -379,6 +382,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -391,6 +395,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -403,6 +408,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -415,6 +421,7 @@ class UserServiceImplTest {
 
         assertThrows(ConflictException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -435,6 +442,7 @@ class UserServiceImplTest {
         assertEquals(dto, result);
         // Đảm bảo luồng nộp đơn hợp lệ có deadline tương lai cũng dùng atomic increment.
         verify(jobRepository).incrementApplicationsCount(1L);
+        verify(outboxService).recordApplicationSubmitted(application);
     }
 
     @Test
@@ -446,6 +454,7 @@ class UserServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> userService.applyForJob(user.getEmail(), request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test
@@ -456,6 +465,7 @@ class UserServiceImplTest {
 
         assertThrows(ResourceNotFoundException.class, () -> userService.applyForJob("missing@gmail.com", request));
         verify(jobApplicationRepository, never()).save(any());
+        verify(outboxService, never()).recordApplicationSubmitted(any());
     }
 
     @Test

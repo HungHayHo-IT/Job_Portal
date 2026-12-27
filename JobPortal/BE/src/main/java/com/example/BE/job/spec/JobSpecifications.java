@@ -25,8 +25,7 @@ public final class JobSpecifications {
             String experienceLevel,
             String workType,
             BigDecimal salaryMin,
-            Boolean remote
-    ) {
+            Boolean remote) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             // API công khai chỉ trả job đang ACTIVE (không lộ DRAFT hoặc CLOSED).

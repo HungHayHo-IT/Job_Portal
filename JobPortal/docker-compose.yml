@@ -46,6 +46,8 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       APP_CORS_ALLOWED_ORIGINS: http://localhost,http://localhost:5173
       LOG_LEVEL: INFO
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
 
     ports:
       - "8082:8082"

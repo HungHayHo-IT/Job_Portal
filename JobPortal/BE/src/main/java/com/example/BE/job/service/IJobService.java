@@ -1,5 +1,6 @@
 package com.example.BE.job.service;
 
+import com.example.BE.dto.ApplicationStatusHistoryDto;
 import com.example.BE.dto.JobApplicationDto;
 import com.example.BE.dto.JobDto;
 import com.example.BE.dto.PageResponseDto;
@@ -20,8 +21,7 @@ public interface IJobService {
             Boolean remote,
             int page,
             int size,
-            String sort
-    );
+            String sort);
 
     JobDto getPublicJobById(Long id);
 
@@ -35,8 +35,6 @@ public interface IJobService {
 
     boolean updateJobApplication(UpdateJobApplicationDto updateJobApplicationDto, String employerEmail);
 
-
+    List<ApplicationStatusHistoryDto> getApplicationTimelineForEmployer(Long applicationId, String employerEmail);
 
 }
-
-

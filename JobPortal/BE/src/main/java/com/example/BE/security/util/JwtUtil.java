@@ -1,6 +1,5 @@
 package com.example.BE.security.util;
 
-
 import com.example.BE.constants.ApplicationConstants;
 import com.example.BE.entity.JobPortalUser;
 import io.jsonwebtoken.Jwts;
@@ -11,7 +10,6 @@ import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.env.Environment;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -37,7 +35,7 @@ public class JwtUtil {
     @Value("${jwt.prod.expiration.hours}")
     private int jwtProdExpirationHours;
 
-    public String generateJwtToken(Authentication authentication){
+    public String generateJwtToken(Authentication authentication) {
         String jwtToken;
         String secret = env.getProperty(ApplicationConstants.JWT_SECRET_KEY,
                 ApplicationConstants.JWT_SECRET_DEFAULT_VALUE);

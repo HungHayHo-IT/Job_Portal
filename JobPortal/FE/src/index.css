@@ -4,7 +4,7 @@
   --font-family-sans: Comfortaa, Nunito, system-ui, sans-serif;
   --font-family-heading: Comfortaa, system-ui, sans-serif;
   --default-transition-duration: 300ms;
-  
+
   --color-primary-50: #eff6ff;
   --color-primary-100: #dbeafe;
   --color-primary-200: #bfdbfe;
@@ -66,7 +66,8 @@
 }
 
 @keyframes float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px);
   }
   50% {
@@ -85,12 +86,19 @@
 
 body {
   font-family: var(--font-family-sans);
-  font-feature-settings: "rlig" 1, "calt" 1;
+  font-feature-settings:
+    "rlig" 1,
+    "calt" 1;
   scroll-behavior: smooth;
 }
 
 /* Apply playful font to headings and important elements */
-h1, h2, h3, h4, h5, h6,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
 .font-heading,
 button,
 .btn,
@@ -102,12 +110,15 @@ nav a,
 }
 
 /* Make buttons and interactive elements more playful */
-button, .btn, input[type="submit"] {
+button,
+.btn,
+input[type="submit"] {
   border-radius: 12px;
   transition: all var(--default-transition-duration) ease;
 }
 
-button:hover, .btn:hover {
+button:hover,
+.btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }

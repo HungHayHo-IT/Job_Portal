@@ -9,7 +9,6 @@ import com.example.BE.entity.Contact;
 import com.example.BE.repository.ContactRepository;
 import com.example.BE.security.util.ApplicationUtility;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -17,7 +16,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,7 +32,7 @@ public class ContactServiceImpl implements IContactService {
     public boolean saveContact(ContactRequestDto contactRequestDto) {
         boolean result = false;
         Contact contact = contactRepository.save(contactMapper.transformToEntity(contactRequestDto));
-        if(contact!=null && contact.getId()!=null){
+        if (contact != null && contact.getId() != null) {
             result = true;
         }
         return result;
@@ -46,8 +44,7 @@ public class ContactServiceImpl implements IContactService {
 
         List<ContactResponseDto> responseDtos = contacts.stream()
                 .map(
-                        contact ->contactMapper.transformToDto(contact)
-                )
+                        contact -> contactMapper.transformToDto(contact))
                 .collect(Collectors.toList());
         return responseDtos;
     }
@@ -56,12 +53,12 @@ public class ContactServiceImpl implements IContactService {
     public List<ContactResponseDto> fetchNewContactMsgsWithSort(String sortBy, String sortDir) {
         Sort sort = sortDir.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
 
-        List<Contact> contacts = contactRepository.findContactsByStatus(ApplicationConstants.NEW_MESSAGE,sort);
+        List<Contact> contacts = contactRepository.findContactsByStatus(ApplicationConstants.NEW_MESSAGE, sort);
 
         List<ContactResponseDto> contactResponseDtos = contacts.stream()
                 .map(
-                        contact -> contactMapper.transformToDto(contact)
-                ).collect(Collectors.toList());
+                        contact -> contactMapper.transformToDto(contact))
+                .collect(Collectors.toList());
         return contactResponseDtos;
     }
 
@@ -79,19 +76,16 @@ public class ContactServiceImpl implements IContactService {
         Page<Contact> contactPage = contactRepository.findContactsByStatus(ApplicationConstants.NEW_MESSAGE, pageable);
 
         Page<ContactResponseDto> responseDtoPage = contactPage.map(
-                contact -> contactMapper.transformToDto(contact)
-        );
+                contact -> contactMapper.transformToDto(contact));
         return responseDtoPage;
     }
 
     @Transactional
     @Override
     public boolean closeContactMsg(Long id, String status) {
-        int  updatedRows = contactRepository.updateStatusById(status,id, ApplicationUtility.getLoggedInUser());
+        int updatedRows = contactRepository.updateStatusById(status, id, ApplicationUtility.getLoggedInUser());
 
-        return updatedRows>0;
+        return updatedRows > 0;
     }
-
-
 
 }

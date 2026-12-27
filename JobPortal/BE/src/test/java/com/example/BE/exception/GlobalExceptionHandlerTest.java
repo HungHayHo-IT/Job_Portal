@@ -192,8 +192,8 @@ class GlobalExceptionHandlerTest {
     @Test
     void validationFailureReturns400WithErrorsAndMessage() throws Exception {
         mockMvc.perform(post("/test-errors/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"\"}"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:validation-failed"))
@@ -208,8 +208,8 @@ class GlobalExceptionHandlerTest {
     @Test
     void malformedJsonReturns400WithoutInternalDetails() throws Exception {
         MvcResult result = mockMvc.perform(post("/test-errors/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{invalid"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{invalid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:jobportal:error:bad-request"))

@@ -46,35 +46,30 @@ public class CaffeineCacheConfig {
                 Caffeine.newBuilder()
                         .expireAfterWrite(jobsCacheTtlMinutes, TimeUnit.MINUTES)
                         .maximumSize(jobsCacheMaxSize)
-                        .build()
-        );
+                        .build());
 
         CaffeineCache companiesCache = new CaffeineCache(
                 "companies",
                 Caffeine.newBuilder()
                         .expireAfterWrite(companiesCacheTtlMinutes, TimeUnit.MINUTES)
                         .maximumSize(companiesCacheMaxSize)
-                        .build()
-        );
+                        .build());
 
         CaffeineCache publicCompaniesCache = new CaffeineCache(
                 "public-companies",
                 Caffeine.newBuilder()
                         .expireAfterWrite(
                                 publicCompaniesCacheTtlMinutes,
-                                TimeUnit.MINUTES
-                        )
+                                TimeUnit.MINUTES)
                         .maximumSize(publicCompaniesCacheMaxSize)
-                        .build()
-        );
+                        .build());
 
         CaffeineCache rolesCache = new CaffeineCache(
                 "roles",
                 Caffeine.newBuilder()
                         .expireAfterWrite(rolesCacheTtlDays, TimeUnit.DAYS)
                         .maximumSize(rolesCacheMaxSize)
-                        .build()
-        );
+                        .build());
 
         SimpleCacheManager manager = new SimpleCacheManager();
 
@@ -82,8 +77,7 @@ public class CaffeineCacheConfig {
                 jobsCache,
                 companiesCache,
                 publicCompaniesCache,
-                rolesCache
-        ));
+                rolesCache));
 
         return manager;
     }

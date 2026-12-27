@@ -12,8 +12,7 @@ public record PageResponseDto<T>(
         int size,
         long totalElements,
         int totalPages,
-        boolean hasNext
-) implements Serializable {
+        boolean hasNext) implements Serializable {
 
     public static <T> PageResponseDto<T> from(Page<T> pageData) {
         return new PageResponseDto<>(
@@ -22,7 +21,6 @@ public record PageResponseDto<T>(
                 pageData.getSize(),
                 pageData.getTotalElements(),
                 pageData.getTotalPages(),
-                pageData.hasNext()
-        );
+                pageData.hasNext());
     }
 }

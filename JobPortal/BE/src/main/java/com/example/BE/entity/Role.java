@@ -15,11 +15,11 @@ import java.io.Serializable;
 public class Role extends BaseEntity implements Serializable {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name ="id", nullable = false)
+    @Column(name = "id", nullable = false)
     private Long id;
 
     @Size(max = 50)
     @NotNull
-    @Column(name = "name" , nullable = false , length = 50)
+    @Column(name = "name", nullable = false, length = 50)
     private String name;
 }

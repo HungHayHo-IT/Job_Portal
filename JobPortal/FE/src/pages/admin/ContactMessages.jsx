@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 import httpClient from "../../config/httpClient";
 import { API_ENDPOINTS } from "../../config/api";
@@ -20,13 +20,8 @@ const ContactMessages = () => {
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
 
-  useEffect(() => {
-    fetchMessages();
-  }, [sortBy, sortDir, pageNumber, pageSize]);
-
-  const fetchMessages = async () => {
+  const fetchMessages = useCallback(async () => {
     try {
-      // Check if user is authenticated
       const token = localStorage.getItem("authToken");
 
       if (!token) {
@@ -40,15 +35,9 @@ const ContactMessages = () => {
       setIsLoading(true);
 
       const response = await httpClient.get(API_ENDPOINTS.ADMIN_CONTACTS_PAGE, {
-        params: {
-          pageNumber: pageNumber,
-          pageSize: pageSize,
-          sortBy: sortBy,
-          sortDir: sortDir,
-        },
+        params: { pageNumber, pageSize, sortBy, sortDir },
       });
 
-      // Check if we got HTML instead of JSON (authentication failed)
       if (
         typeof response.data === "string" &&
         response.data.includes("<!DOCTYPE html>")
@@ -58,19 +47,13 @@ const ContactMessages = () => {
         );
         setError("Authentication failed. Please login again.");
         setMessages([]);
-        // Clear invalid token
         localStorage.removeItem("authToken");
         localStorage.removeItem("jobPortalUser");
         return;
       }
 
-      // The backend returns a Page object with pagination info
       const pageData = response.data;
-      const contactsData = Array.isArray(pageData.content)
-        ? pageData.content
-        : [];
-
-      setMessages(contactsData);
+      setMessages(Array.isArray(pageData.content) ? pageData.content : []);
       setTotalPages(pageData.totalPages);
       setTotalElements(pageData.totalElements);
       setError("");
@@ -82,7 +65,11 @@ const ContactMessages = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [pageNumber, pageSize, sortBy, sortDir]);
+
+  useEffect(() => {
+    fetchMessages();
+  }, [fetchMessages]);
 
   const handleRowClick = (messageId) => {
     // Toggle expanded state - if clicking the same row, collapse it
@@ -222,10 +209,14 @@ const ContactMessages = () => {
         <div className="mb-6 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center space-x-2">
-              <label className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="contacts-sort-by"
+                className="text-sm font-semibold text-gray-700 dark:text-gray-300"
+              >
                 Sort By:
               </label>
               <select
+                id="contacts-sort-by"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
@@ -239,10 +230,14 @@ const ContactMessages = () => {
             </div>
 
             <div className="flex items-center space-x-2">
-              <label className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="contacts-sort-dir"
+                className="text-sm font-semibold text-gray-700 dark:text-gray-300"
+              >
                 Direction:
               </label>
               <select
+                id="contacts-sort-dir"
                 value={sortDir}
                 onChange={(e) => setSortDir(e.target.value)}
                 className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
@@ -253,10 +248,14 @@ const ContactMessages = () => {
             </div>
 
             <div className="flex items-center space-x-2">
-              <label className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="contacts-page-size"
+                className="text-sm font-semibold text-gray-700 dark:text-gray-300"
+              >
                 Per Page:
               </label>
               <select
+                id="contacts-page-size"
                 value={pageSize}
                 onChange={(e) => {
                   setPageSize(Number(e.target.value));
@@ -389,17 +388,17 @@ const ContactMessages = () => {
                               <div className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4">
                                   <div>
-                                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                       Name
-                                    </label>
+                                    </p>
                                     <p className="text-gray-900 dark:text-white">
                                       {message.name}
                                     </p>
                                   </div>
                                   <div>
-                                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                       Email
-                                    </label>
+                                    </p>
                                     <p className="text-gray-900 dark:text-white">
                                       {message.email}
                                     </p>
@@ -408,9 +407,9 @@ const ContactMessages = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                   <div>
-                                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                       User Type
-                                    </label>
+                                    </p>
                                     <p className="text-gray-900 dark:text-white">
                                       <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
                                         {message.userType || "N/A"}
@@ -418,9 +417,9 @@ const ContactMessages = () => {
                                     </p>
                                   </div>
                                   <div>
-                                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                    <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                       Status
-                                    </label>
+                                    </p>
                                     <p className="text-gray-900 dark:text-white">
                                       <span
                                         className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
@@ -436,27 +435,27 @@ const ContactMessages = () => {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                  <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                     Date Submitted
-                                  </label>
+                                  </p>
                                   <p className="text-gray-900 dark:text-white">
                                     {formatDate(message.createdAt)}
                                   </p>
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                  <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                     Subject
-                                  </label>
+                                  </p>
                                   <p className="text-gray-900 dark:text-white">
                                     {message.subject}
                                   </p>
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                  <p className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                                     Message
-                                  </label>
+                                  </p>
                                   <div className="bg-white dark:bg-gray-600 rounded-lg p-4 border border-gray-200 dark:border-gray-500">
                                     <p className="text-gray-900 dark:text-white whitespace-pre-wrap">
                                       {message.message}

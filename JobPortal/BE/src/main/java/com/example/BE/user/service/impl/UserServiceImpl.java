@@ -5,7 +5,9 @@ import com.example.BE.dto.*;
 import com.example.BE.entity.*;
 import com.example.BE.exception.ApiExceptions.BadRequestException;
 import com.example.BE.exception.ApiExceptions.ConflictException;
+import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
+import com.example.BE.outbox.OutboxService;
 import com.example.BE.repository.*;
 import com.example.BE.user.mapper.UserMapper;
 import com.example.BE.user.service.IUserService;
@@ -33,6 +35,8 @@ public class UserServiceImpl implements IUserService {
     private final ProfileRepository profileRepository;
     private final JobRepository jobRepository;
     private final JobApplicationRepository jobApplicationRepository;
+    private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+    private final OutboxService outboxService;
     private JobPortalUser requireUserByEmail(String userEmail) {
         return jobPortalUserRepository.findJobPortalUserByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
@@ -46,28 +50,25 @@ public class UserServiceImpl implements IUserService {
     @Override
     public Optional<UserDto> searchUserByEmail(String email) {
         return jobPortalUserRepository.findJobPortalUserByEmail(email).map(
-                user -> userMapper.mapToUserDto(user)
-        );
+                user -> userMapper.mapToUserDto(user));
     }
 
     @Transactional
     @Override
     public UserDto elevateToEmployer(Long userId) {
         JobPortalUser jobPortalUser = jobPortalUserRepository.findById(userId).orElseThrow(
-                () -> new ResourceNotFoundException("User not found with ID : " + userId)
-        );
+                () -> new ResourceNotFoundException("User not found with ID : " + userId));
 
-        if(ApplicationConstants.ROLE_EMPLOYER.equals(jobPortalUser.getRole().getName())){
+        if (ApplicationConstants.ROLE_EMPLOYER.equals(jobPortalUser.getRole().getName())) {
             return userMapper.mapToUserDto(jobPortalUser);
         }
 
-        if(ApplicationConstants.ROLE_ADMIN.equals(jobPortalUser.getRole().getName())){
+        if (ApplicationConstants.ROLE_ADMIN.equals(jobPortalUser.getRole().getName())) {
             throw new BadRequestException("Cannot elevate admin user to employer role");
         }
 
         Role roleEmployer = roleRepository.findRoleByName(ApplicationConstants.ROLE_EMPLOYER).orElseThrow(
-                () -> new ResourceNotFoundException("ROLE_EMPLOYER not found")
-        );
+                () -> new ResourceNotFoundException("ROLE_EMPLOYER not found"));
 
         jobPortalUser.setRole(roleEmployer);
 
@@ -80,7 +81,6 @@ public class UserServiceImpl implements IUserService {
         JobPortalUser user = jobPortalUserRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
 
-
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with ID: " + companyId));
         user.setCompany(company);
@@ -90,17 +90,18 @@ public class UserServiceImpl implements IUserService {
     @Transactional
     @Override
     public ProfileDto createOrUpdateProfile(String userEmail, String profileJson,
-                                            MultipartFile profilePicture, MultipartFile resume) throws JsonProcessingException {
+            MultipartFile profilePicture, MultipartFile resume) throws JsonProcessingException {
         JobPortalUser user = requireUserByEmail(userEmail);
         Profile profile = user.getProfile();
         if (null == profile) {
             profile = new Profile();
             profile.setUser(user);
         }
-        ObjectMapper objectMapper = new ObjectMapper();//ObjectMapper của Jackson dùng để chuyển chuỗi JSON thành object ProfileDto.
+        ObjectMapper objectMapper = new ObjectMapper(); //ObjectMapper của Jackson dùng để chuyển chuỗi JSON thành object ProfileDto.
         // Parse JSON string to ProfileDto
         ProfileDto profileDto = objectMapper.readValue(profileJson, ProfileDto.class);
-        Profile savedProfile = profileRepository.save(userMapper.mapToProfile(profile, profileDto, profilePicture, resume));
+        Profile savedProfile = profileRepository
+                .save(userMapper.mapToProfile(profile, profileDto, profilePicture, resume));
         return userMapper.mapToProfileDto(savedProfile, false);
     }
 
@@ -186,6 +187,8 @@ public class UserServiceImpl implements IUserService {
         application.setStatus(ApplicationConstants.PENDING);
         application.setCoverLetter(applyJobRequestDto.coverLetter());
         JobApplication saved = jobApplicationRepository.save(application);
+        // Ghi mốc PENDING và sự kiện outbox trong cùng transaction để lỗi ghi outbox sẽ rollback luôn đơn ứng tuyển.
+        outboxService.recordApplicationSubmitted(saved);
         return userMapper.mapToJobApplicationDto(saved);
     }
 
@@ -209,12 +212,23 @@ public class UserServiceImpl implements IUserService {
     public List<JobApplicationDto> getJobSeekerApplications(String userEmail) {
         JobPortalUser user = requireUserByEmail(userEmail);
         return user.getJobApplications().stream().map(
-                application -> userMapper.mapToJobApplicationDto(application)
-                )
+                application -> userMapper.mapToJobApplicationDto(application))
                 .collect(Collectors.toList());
     }
 
-
-
+    // Chặn BOLA/IDOR: chỉ chủ đơn ứng tuyển mới được xem lịch sử trạng thái.
+    @Override
+    public List<ApplicationStatusHistoryDto> getApplicationTimeline(Long applicationId, String userEmail) {
+        JobPortalUser user = requireUserByEmail(userEmail);
+        JobApplication application = jobApplicationRepository.findByIdWithUser(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job application not found: " + applicationId));
+        if (application.getUser() == null || !user.getId().equals(application.getUser().getId())) {
+            throw new ForbiddenOperationException("You do not have permission to view this application timeline");
+        }
+        return applicationStatusHistoryRepository.findByApplicationIdOrderByCreatedAtAscIdAsc(applicationId)
+                .stream()
+                .map(history -> ApplicationStatusHistoryDto.from(history, applicationId))
+                .toList();
+    }
 
 }

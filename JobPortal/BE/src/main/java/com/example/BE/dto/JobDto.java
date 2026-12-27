@@ -28,6 +28,5 @@ public record JobDto(
         Boolean featured,
         Boolean urgent,
         Boolean remote,
-        String status
-) implements Serializable {
+        String status) implements Serializable {
 }

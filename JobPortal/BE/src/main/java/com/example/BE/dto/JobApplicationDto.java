@@ -13,6 +13,5 @@ public record JobApplicationDto(
         Instant appliedAt,
         String status,
         String coverLetter,
-        String notes
-) {
+        String notes) {
 }

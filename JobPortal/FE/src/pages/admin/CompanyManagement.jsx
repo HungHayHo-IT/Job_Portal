@@ -2,6 +2,188 @@ import { useState, useEffect } from "react";
 import httpClient from "../../config/httpClient";
 import { API_ENDPOINTS } from "../../config/api";
 
+const CompanyFormFields = ({
+  idPrefix,
+  formData,
+  setFormData,
+  requiredAll,
+}) => {
+  const fieldClass =
+    "w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white";
+  const labelClass =
+    "block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1";
+  const suffix = requiredAll ? " *" : "";
+
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
+        <div>
+          <label htmlFor={`${idPrefix}-name`} className={labelClass}>
+            Company Name *
+          </label>
+          <input
+            id={`${idPrefix}-name`}
+            type="text"
+            required
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            className={fieldClass}
+            placeholder="Enter company name"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-industry`} className={labelClass}>
+            Industry{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-industry`}
+            type="text"
+            required={requiredAll}
+            value={formData.industry}
+            onChange={(e) =>
+              setFormData({ ...formData, industry: e.target.value })
+            }
+            className={fieldClass}
+            placeholder="e.g. Technology"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-size`} className={labelClass}>
+            Size{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-size`}
+            type="text"
+            required={requiredAll}
+            value={formData.size}
+            onChange={(e) => setFormData({ ...formData, size: e.target.value })}
+            className={fieldClass}
+            placeholder="e.g. Medium"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-rating`} className={labelClass}>
+            Rating{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-rating`}
+            type="number"
+            required={requiredAll}
+            step="0.1"
+            min="0"
+            max="5"
+            value={formData.rating}
+            onChange={(e) =>
+              setFormData({ ...formData, rating: e.target.value })
+            }
+            className={fieldClass}
+            placeholder="0-5"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-founded`} className={labelClass}>
+            Founded{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-founded`}
+            type="number"
+            required={requiredAll}
+            min="1800"
+            max={new Date().getFullYear()}
+            value={formData.founded}
+            onChange={(e) =>
+              setFormData({ ...formData, founded: e.target.value })
+            }
+            className={fieldClass}
+            placeholder="Year"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-employees`} className={labelClass}>
+            Employees{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-employees`}
+            type="number"
+            required={requiredAll}
+            min="1"
+            value={formData.employees}
+            onChange={(e) =>
+              setFormData({ ...formData, employees: e.target.value })
+            }
+            className={fieldClass}
+            placeholder="Number"
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label htmlFor={`${idPrefix}-logo`} className={labelClass}>
+            Logo Path{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-logo`}
+            type="text"
+            required={requiredAll}
+            value={formData.logo}
+            onChange={(e) => setFormData({ ...formData, logo: e.target.value })}
+            className={fieldClass}
+            placeholder="/logos/company.png"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-locations`} className={labelClass}>
+            Locations{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-locations`}
+            type="text"
+            required={requiredAll}
+            value={formData.locations}
+            onChange={(e) =>
+              setFormData({ ...formData, locations: e.target.value })
+            }
+            className={fieldClass}
+            placeholder="e.g. New York, London"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-website`} className={labelClass}>
+            Website{suffix}
+          </label>
+          <input
+            id={`${idPrefix}-website`}
+            type="url"
+            required={requiredAll}
+            value={formData.website}
+            onChange={(e) =>
+              setFormData({ ...formData, website: e.target.value })
+            }
+            className={fieldClass}
+            placeholder="https://example.com"
+          />
+        </div>
+      </div>
+      <div>
+        <label htmlFor={`${idPrefix}-description`} className={labelClass}>
+          Description{suffix}
+        </label>
+        <textarea
+          id={`${idPrefix}-description`}
+          rows={2}
+          required={requiredAll}
+          value={formData.description}
+          onChange={(e) =>
+            setFormData({ ...formData, description: e.target.value })
+          }
+          className={fieldClass}
+          placeholder="Company description"
+        />
+      </div>
+    </>
+  );
+};
+
 const CompanyManagement = () => {
   const [companies, setCompanies] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -247,196 +429,12 @@ const CompanyManagement = () => {
                           onSubmit={(e) => handleSubmit(e, null)}
                           className="space-y-4"
                         >
-                          <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Company Name *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={formData.name}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    name: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="Enter company name"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Industry *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={formData.industry}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    industry: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="e.g. Technology"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Size *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={formData.size}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    size: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="e.g. Medium"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Rating *
-                              </label>
-                              <input
-                                type="number"
-                                required
-                                step="0.1"
-                                min="0"
-                                max="5"
-                                value={formData.rating}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    rating: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="0-5"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Founded *
-                              </label>
-                              <input
-                                type="number"
-                                required
-                                min="1800"
-                                max={new Date().getFullYear()}
-                                value={formData.founded}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    founded: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="Year"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Employees *
-                              </label>
-                              <input
-                                type="number"
-                                required
-                                min="1"
-                                value={formData.employees}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    employees: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="Number"
-                              />
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Logo Path *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={formData.logo}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    logo: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="/logos/company.png"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Locations *
-                              </label>
-                              <input
-                                type="text"
-                                value={formData.locations}
-                                required
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    locations: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="e.g. New York, London"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                Website *
-                              </label>
-                              <input
-                                type="url"
-                                required
-                                value={formData.website}
-                                onChange={(e) =>
-                                  setFormData({
-                                    ...formData,
-                                    website: e.target.value,
-                                  })
-                                }
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                placeholder="https://example.com"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                              Description *
-                            </label>
-                            <textarea
-                              rows={2}
-                              required
-                              value={formData.description}
-                              onChange={(e) =>
-                                setFormData({
-                                  ...formData,
-                                  description: e.target.value,
-                                })
-                              }
-                              className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                              placeholder="Company description"
-                            />
-                          </div>
+                          <CompanyFormFields
+                            idPrefix="add-company"
+                            formData={formData}
+                            setFormData={setFormData}
+                            requiredAll
+                          />
                           <div className="flex gap-2 justify-end">
                             <button
                               type="submit"
@@ -464,8 +462,8 @@ const CompanyManagement = () => {
                         colSpan="7"
                         className="px-6 py-8 text-center text-gray-500 dark:text-gray-400"
                       >
-                        No companies found. Click "Add New Company" to create
-                        one.
+                        No companies found. Click &quot;Add New Company&quot; to
+                        create one.
                       </td>
                     </tr>
                   ) : (
@@ -589,187 +587,12 @@ const CompanyManagement = () => {
                                 onSubmit={(e) => handleSubmit(e, company.id)}
                                 className="space-y-4"
                               >
-                                <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Company Name *
-                                    </label>
-                                    <input
-                                      type="text"
-                                      required
-                                      value={formData.name}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          name: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="Enter company name"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Industry
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={formData.industry}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          industry: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="e.g. Technology"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Size
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={formData.size}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          size: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="e.g. Medium"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Rating
-                                    </label>
-                                    <input
-                                      type="number"
-                                      step="0.1"
-                                      min="0"
-                                      max="5"
-                                      value={formData.rating}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          rating: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="0-5"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Founded
-                                    </label>
-                                    <input
-                                      type="number"
-                                      min="1800"
-                                      max={new Date().getFullYear()}
-                                      value={formData.founded}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          founded: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="Year"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Employees
-                                    </label>
-                                    <input
-                                      type="number"
-                                      min="1"
-                                      value={formData.employees}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          employees: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="Number"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Logo Path
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={formData.logo}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          logo: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="/logos/company.png"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Locations
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={formData.locations}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          locations: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="e.g. New York, London"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                      Website
-                                    </label>
-                                    <input
-                                      type="url"
-                                      value={formData.website}
-                                      onChange={(e) =>
-                                        setFormData({
-                                          ...formData,
-                                          website: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                      placeholder="https://example.com"
-                                    />
-                                  </div>
-                                </div>
-                                <div>
-                                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                                    Description
-                                  </label>
-                                  <textarea
-                                    rows={2}
-                                    value={formData.description}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        description: e.target.value,
-                                      })
-                                    }
-                                    className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                    placeholder="Company description"
-                                  />
-                                </div>
+                                <CompanyFormFields
+                                  idPrefix={`edit-company-${company.id}`}
+                                  formData={formData}
+                                  setFormData={setFormData}
+                                  requiredAll={false}
+                                />
                                 <div className="flex gap-2 justify-end">
                                   <button
                                     type="submit"

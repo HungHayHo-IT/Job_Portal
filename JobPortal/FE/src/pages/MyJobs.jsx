@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -6,6 +6,82 @@ import { useJobsData } from "../contexts/JobsDataContext";
 import httpClient from "../config/httpClient";
 import { API_ENDPOINTS } from "../config/api";
 import { transformJob } from "../services/companyService";
+
+const STATUS_MODAL_META = {
+  ACTIVE: {
+    textClass: "text-green-600 dark:text-green-400",
+    btnClass: "bg-green-600 hover:bg-green-700",
+    note: "Activating this job will make it visible to job seekers.",
+  },
+  CLOSED: {
+    textClass: "text-red-600 dark:text-red-400",
+    btnClass: "bg-red-600 hover:bg-red-700",
+    note: "Closing this job will stop accepting new applications.",
+  },
+  DRAFT: {
+    textClass: "text-yellow-600 dark:text-yellow-400",
+    btnClass: "bg-yellow-600 hover:bg-yellow-700",
+    note: "Setting to draft will hide this job from job seekers.",
+  },
+};
+
+const StatusConfirmModal = ({ pendingStatusChange, onCancel, onConfirm }) => {
+  const meta =
+    STATUS_MODAL_META[pendingStatusChange.newStatus] || STATUS_MODAL_META.DRAFT;
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full p-6 border border-gray-200 dark:border-gray-700">
+        <div className="mb-4">
+          <div className="flex items-center justify-center w-12 h-12 mx-auto bg-yellow-100 dark:bg-yellow-900/30 rounded-full mb-4">
+            <svg
+              className="w-6 h-6 text-yellow-600 dark:text-yellow-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+              />
+            </svg>
+          </div>
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white text-center mb-2">
+            Confirm Status Change
+          </h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
+            Are you sure you want to change this job status to{" "}
+            <span className={`font-bold ${meta.textClass}`}>
+              {pendingStatusChange.newStatus}
+            </span>
+            ?
+          </p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2 italic">
+            {meta.note}
+          </p>
+        </div>
+
+        <div className="flex gap-3 mt-6">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-300"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={`flex-1 px-4 py-2.5 rounded-lg font-semibold transition-all duration-300 shadow-lg hover:shadow-xl text-white ${meta.btnClass}`}
+          >
+            Yes, Change Status
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const MyJobs = () => {
   const { isEmployer, isAuthenticated } = useAuth();
@@ -19,24 +95,14 @@ const MyJobs = () => {
   const [pendingStatusChange, setPendingStatusChange] = useState(null);
   const [companyInfo, setCompanyInfo] = useState(null);
 
-  useEffect(() => {
-    if (isAuthenticated && isEmployer) {
-      fetchJobs();
-    }
-  }, [isAuthenticated, isEmployer]);
-
-  const fetchJobs = async () => {
+  const fetchJobs = useCallback(async () => {
     try {
       setIsLoading(true);
       setError("");
       const response = await httpClient.get(API_ENDPOINTS.EMPLOYER_JOBS);
       const jobsData = response.data || [];
+      setJobs(jobsData.map((job) => transformJob(job)));
 
-      // Transform jobs to match frontend structure
-      const transformedJobs = jobsData.map((job) => transformJob(job));
-      setJobs(transformedJobs);
-
-      // Extract company info from first job (all jobs belong to same company)
       if (jobsData.length > 0) {
         setCompanyInfo({
           id: jobsData[0].companyId,
@@ -44,8 +110,6 @@ const MyJobs = () => {
           logo: jobsData[0].companyLogo,
         });
       }
-
-      // Also refresh the global jobs cache so JobDetail page can find newly created jobs
       await forceRefresh();
     } catch (err) {
       console.error("Error fetching jobs:", err);
@@ -53,7 +117,13 @@ const MyJobs = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [forceRefresh]);
+
+  useEffect(() => {
+    if (isAuthenticated && isEmployer) {
+      fetchJobs();
+    }
+  }, [isAuthenticated, isEmployer, fetchJobs]);
 
   const handleStatusChange = (jobId, newStatus) => {
     // Show confirmation modal
@@ -464,81 +534,11 @@ const MyJobs = () => {
 
         {/* Confirmation Modal */}
         {showConfirmModal && pendingStatusChange && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full p-6 border border-gray-200 dark:border-gray-700">
-              <div className="mb-4">
-                <div className="flex items-center justify-center w-12 h-12 mx-auto bg-yellow-100 dark:bg-yellow-900/30 rounded-full mb-4">
-                  <svg
-                    className="w-6 h-6 text-yellow-600 dark:text-yellow-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white text-center mb-2">
-                  Confirm Status Change
-                </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
-                  Are you sure you want to change this job status to{" "}
-                  <span
-                    className={`font-bold ${
-                      pendingStatusChange.newStatus === "ACTIVE"
-                        ? "text-green-600 dark:text-green-400"
-                        : pendingStatusChange.newStatus === "CLOSED"
-                        ? "text-red-600 dark:text-red-400"
-                        : "text-yellow-600 dark:text-yellow-400"
-                    }`}
-                  >
-                    {pendingStatusChange.newStatus}
-                  </span>
-                  ?
-                </p>
-                {pendingStatusChange.newStatus === "CLOSED" && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2 italic">
-                    Closing this job will stop accepting new applications.
-                  </p>
-                )}
-                {pendingStatusChange.newStatus === "DRAFT" && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2 italic">
-                    Setting to draft will hide this job from job seekers.
-                  </p>
-                )}
-                {pendingStatusChange.newStatus === "ACTIVE" && (
-                  <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2 italic">
-                    Activating this job will make it visible to job seekers.
-                  </p>
-                )}
-              </div>
-
-              <div className="flex gap-3 mt-6">
-                <button
-                  onClick={cancelStatusChange}
-                  className="flex-1 px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={confirmStatusChange}
-                  className={`flex-1 px-4 py-2.5 rounded-lg font-semibold transition-all duration-300 shadow-lg hover:shadow-xl text-white ${
-                    pendingStatusChange.newStatus === "ACTIVE"
-                      ? "bg-green-600 hover:bg-green-700"
-                      : pendingStatusChange.newStatus === "CLOSED"
-                      ? "bg-red-600 hover:bg-red-700"
-                      : "bg-yellow-600 hover:bg-yellow-700"
-                  }`}
-                >
-                  Yes, Change Status
-                </button>
-              </div>
-            </div>
-          </div>
+          <StatusConfirmModal
+            pendingStatusChange={pendingStatusChange}
+            onCancel={cancelStatusChange}
+            onConfirm={confirmStatusChange}
+          />
         )}
       </div>
     </div>

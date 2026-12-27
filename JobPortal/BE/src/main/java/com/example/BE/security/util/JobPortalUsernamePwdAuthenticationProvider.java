@@ -27,13 +27,13 @@ public class JobPortalUsernamePwdAuthenticationProvider implements Authenticatio
         String pwd = authentication.getCredentials().toString();
         JobPortalUser jobPortalUser = jobPortalUserRepository.findJobPortalUserByEmail(username)
                 .orElseThrow(
-                        ()-> new UsernameNotFoundException("User not found: " + username)
-                );
-        List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority(jobPortalUser.getRole().getName()));
+                        () -> new UsernameNotFoundException("User not found: " + username));
+        List<SimpleGrantedAuthority> authorities = List
+                .of(new SimpleGrantedAuthority(jobPortalUser.getRole().getName()));
 
-        if(passwordEncoder.matches(pwd, jobPortalUser.getPasswordHash())){
-            return new UsernamePasswordAuthenticationToken(jobPortalUser,null,authorities);
-        }else{
+        if (passwordEncoder.matches(pwd, jobPortalUser.getPasswordHash())) {
+            return new UsernamePasswordAuthenticationToken(jobPortalUser, null, authorities);
+        } else {
             throw new BadCredentialsException("Invalid password!");
         }
     }

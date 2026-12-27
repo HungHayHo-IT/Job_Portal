@@ -17,8 +17,8 @@ public class LoggingAndPerformanceAspect {
     @Around("execution(* com.example.BE..*.*(..))")
     public Object logAndMeasureExecutionTime(ProceedingJoinPoint joinPoint) throws Throwable {
         long startTime = System.currentTimeMillis();
-        String methodName = joinPoint.getSignature().toShortString();//Lấy tên hàm đang bị đánh chặn.
-         Object[] methodArgs = joinPoint.getArgs();//Lấy các giá trị mà người dùng truyền vào hàm đó.
+        String methodName = joinPoint.getSignature().toShortString(); //Lấy tên hàm đang bị đánh chặn.
+        Object[] methodArgs = joinPoint.getArgs(); //Lấy các giá trị mà người dùng truyền vào hàm đó.
         log.info("➡️ Entering method: {}", methodName);
         log.info("📥 Arguments: {}", Arrays.toString(methodArgs));
         // Proceed with actual business method

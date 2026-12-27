@@ -1,0 +1,25 @@
+{
+  "check-quick-on-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/stop-check-quick.mjs",
+        "timeout": 120
+      }
+    ]
+  },
+  "block-env-edits": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/block-env-edit.mjs",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

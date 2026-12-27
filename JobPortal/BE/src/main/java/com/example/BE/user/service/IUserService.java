@@ -11,12 +11,12 @@ public interface IUserService {
 
     Optional<UserDto> searchUserByEmail(String email);
 
-    UserDto elevateToEmployer(Long userId);// nang cap nguoi dung len ROLE_EMPLOYER
+    UserDto elevateToEmployer(Long userId); // nang cap nguoi dung len ROLE_EMPLOYER
 
     UserDto assignCompanyToEmployer(Long userId, Long companyId); // Gan mot cong ty cho nha tuyen dung
 
     ProfileDto createOrUpdateProfile(String userEmail, String profileJson,
-                                     MultipartFile profilePicture, MultipartFile resume) throws JsonProcessingException;
+            MultipartFile profilePicture, MultipartFile resume) throws JsonProcessingException;
     ProfileDto getProfile(String email);
 
     ProfileDto getProfilePicture(String userEmail);
@@ -34,5 +34,7 @@ public interface IUserService {
     void withdrawApplication(String userEmail, Long jobId);
 
     List<JobApplicationDto> getJobSeekerApplications(String userEmail);
+
+    List<ApplicationStatusHistoryDto> getApplicationTimeline(Long applicationId, String userEmail);
 
 }

@@ -1,5 +1,5 @@
-import httpClient from '../config/httpClient';
-import { API_ENDPOINTS } from '../config/api';
+import httpClient from "../config/httpClient";
+import { API_ENDPOINTS } from "../config/api";
 
 /**
  * Submit contact form data to the backend
@@ -18,7 +18,7 @@ export const submitContactForm = async (contactData) => {
     const response = await httpClient.post(API_ENDPOINTS.CONTACTS, contactData);
     return response.data;
   } catch (error) {
-    console.error('Error submitting contact form:', error);
+    console.error("Error submitting contact form:", error);
 
     // Enhanced error handling with user-friendly messages
     if (error.response) {
@@ -28,20 +28,29 @@ export const submitContactForm = async (contactData) => {
 
       switch (status) {
         case 400:
-          throw new Error(errorData.message || 'Invalid form data. Please check your inputs.');
+          throw new Error(
+            errorData.message || "Invalid form data. Please check your inputs."
+          );
         case 500:
-          throw new Error('Server error. Please try again later.');
+          throw new Error("Server error. Please try again later.");
         case 503:
-          throw new Error('Service temporarily unavailable. Please try again later.');
+          throw new Error(
+            "Service temporarily unavailable. Please try again later."
+          );
         default:
-          throw new Error(errorData.message || 'An error occurred while submitting your message.');
+          throw new Error(
+            errorData.message ||
+              "An error occurred while submitting your message."
+          );
       }
     } else if (error.request) {
       // Request was made but no response received
-      throw new Error('Unable to connect to the server. Please check your internet connection.');
+      throw new Error(
+        "Unable to connect to the server. Please check your internet connection."
+      );
     } else {
       // Something else happened
-      throw new Error(error.message || 'An unexpected error occurred.');
+      throw new Error(error.message || "An unexpected error occurred.");
     }
   }
 };
@@ -57,7 +66,7 @@ export const fetchAllContacts = async () => {
     const response = await httpClient.get(API_ENDPOINTS.CONTACTS);
     return response.data;
   } catch (error) {
-    console.error('Error fetching contacts:', error);
+    console.error("Error fetching contacts:", error);
     throw error;
   }
 };
@@ -70,17 +79,20 @@ export const fetchAllContacts = async () => {
  * @param {string} sortDir - Sort direction (asc or desc)
  * @returns {Promise<Array>} Array of open contact records sorted as specified
  */
-export const fetchOpenContactMsgsWithSort = async (sortBy = 'createdAt', sortDir = 'asc') => {
+export const fetchOpenContactMsgsWithSort = async (
+  sortBy = "createdAt",
+  sortDir = "asc"
+) => {
   try {
     const response = await httpClient.get(API_ENDPOINTS.ADMIN_CONTACTS_SORT, {
       params: {
         sortBy,
-        sortDir
-      }
+        sortDir,
+      },
     });
     return response.data;
   } catch (error) {
-    console.error('Error fetching sorted contact messages:', error);
+    console.error("Error fetching sorted contact messages:", error);
     throw error;
   }
 };
@@ -98,8 +110,8 @@ export const fetchOpenContactMsgsWithSort = async (sortBy = 'createdAt', sortDir
 export const fetchOpenContactMsgsWithPaginationAndSort = async (
   pageNumber = 0,
   pageSize = 10,
-  sortBy = 'createdAt',
-  sortDir = 'asc'
+  sortBy = "createdAt",
+  sortDir = "asc"
 ) => {
   try {
     const response = await httpClient.get(API_ENDPOINTS.ADMIN_CONTACTS_PAGE, {
@@ -107,12 +119,12 @@ export const fetchOpenContactMsgsWithPaginationAndSort = async (
         pageNumber,
         pageSize,
         sortBy,
-        sortDir
-      }
+        sortDir,
+      },
     });
     return response.data;
   } catch (error) {
-    console.error('Error fetching paginated contact messages:', error);
+    console.error("Error fetching paginated contact messages:", error);
     throw error;
   }
 };
@@ -129,7 +141,7 @@ export const fetchContactById = async (id) => {
     const response = await httpClient.get(API_ENDPOINTS.CONTACT_BY_ID(id));
     return response.data;
   } catch (error) {
-    console.error('Error fetching contact:', error);
+    console.error("Error fetching contact:", error);
     throw error;
   }
 };
@@ -144,10 +156,12 @@ export const fetchContactById = async (id) => {
  */
 export const updateContactStatus = async (id, status) => {
   try {
-    const response = await httpClient.patch(API_ENDPOINTS.CONTACT_BY_ID(id), { status });
+    const response = await httpClient.patch(API_ENDPOINTS.CONTACT_BY_ID(id), {
+      status,
+    });
     return response.data;
   } catch (error) {
-    console.error('Error updating contact status:', error);
+    console.error("Error updating contact status:", error);
     throw error;
   }
 };
@@ -164,7 +178,7 @@ export const deleteContact = async (id) => {
     const response = await httpClient.delete(API_ENDPOINTS.CONTACT_BY_ID(id));
     return response.data;
   } catch (error) {
-    console.error('Error deleting contact:', error);
+    console.error("Error deleting contact:", error);
     throw error;
   }
 };

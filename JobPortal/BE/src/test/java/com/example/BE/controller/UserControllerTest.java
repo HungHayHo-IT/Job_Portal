@@ -56,7 +56,7 @@ class UserControllerTest {
 
         // Act + Assert
         mockMvc.perform(get("/api/v1/users/search/admin")
-                        .param("email", email))
+                .param("email", email))
                 .andExpect(status().isOk());
     }
 
@@ -106,31 +106,27 @@ class UserControllerTest {
         when(iUserService.createOrUpdateProfile(anyString(), anyString(), any(), any()))
                 .thenReturn(dto);
 
-        MockMultipartFile profile =
-                new MockMultipartFile(
-                        "profile",
-                        "",
-                        "application/json",
-                        "{\"jobTitle\":\"Java Dev\"}".getBytes()
-                );
+        MockMultipartFile profile = new MockMultipartFile(
+                "profile",
+                "",
+                "application/json",
+                "{\"jobTitle\":\"Java Dev\"}".getBytes());
 
-        MockMultipartFile picture =
-                new MockMultipartFile(
-                        "profilePicture",
-                        "pic.jpg",
-                        "image/jpeg",
-                        "abc".getBytes()
-                );
+        MockMultipartFile picture = new MockMultipartFile(
+                "profilePicture",
+                "pic.jpg",
+                "image/jpeg",
+                "abc".getBytes());
 
         // Act + Assert
         mockMvc.perform(multipart("/api/v1/users/profile/jobseeker")
-                        .file(profile)
-                        .file(picture)
-                        .principal(authentication)
-                        .with(request -> {
-                            request.setMethod("PUT");
-                            return request;
-                        }))
+                .file(profile)
+                .file(picture)
+                .principal(authentication)
+                .with(request -> {
+                    request.setMethod("PUT");
+                    return request;
+                }))
                 .andExpect(status().isOk());
     }
 
@@ -145,7 +141,7 @@ class UserControllerTest {
 
         // Act + Assert
         mockMvc.perform(get("/api/v1/users/profile/jobseeker")
-                        .principal(authentication))
+                .principal(authentication))
                 .andExpect(status().isOk());
     }
 
@@ -164,7 +160,7 @@ class UserControllerTest {
 
         // Act + Assert
         mockMvc.perform(get("/api/v1/users/profile/picture/jobseeker")
-                        .principal(authentication))
+                .principal(authentication))
                 .andExpect(status().isOk());
     }
 
@@ -184,7 +180,7 @@ class UserControllerTest {
 
         // Act + Assert
         mockMvc.perform(get("/api/v1/users/profile/resume/jobseeker")
-                        .principal(authentication))
+                .principal(authentication))
                 .andExpect(status().isOk());
     }
 
@@ -200,7 +196,7 @@ class UserControllerTest {
 
         // Act + Assert
         mockMvc.perform(post("/api/v1/users/saved-jobs/1/jobseeker")
-                        .principal(authentication))
+                .principal(authentication))
                 .andExpect(status().isCreated());
     }
     @Test
@@ -213,7 +209,7 @@ class UserControllerTest {
 
         // Act + Assert
         mockMvc.perform(delete("/api/v1/users/saved-jobs/1/jobseeker")
-                        .principal(authentication))
+                .principal(authentication))
                 .andExpect(status().isOk());
     }
 
@@ -236,17 +232,16 @@ class UserControllerTest {
         JobApplicationDto dto = mock(JobApplicationDto.class);
         Authentication authentication = mock(Authentication.class);
         when(authentication.getName()).thenReturn(email);
-        ApplyJobRequestDto request =
-                new ApplyJobRequestDto(1L, "Interested");
+        ApplyJobRequestDto request = new ApplyJobRequestDto(1L, "Interested");
 
         when(iUserService.applyForJob(eq(email), any()))
                 .thenReturn(dto);
 
         // Act + Assert
         mockMvc.perform(post("/api/v1/users/job-applications/jobseeker")
-                        .principal(authentication)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                .principal(authentication)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated());
     }
 
@@ -258,10 +253,9 @@ class UserControllerTest {
         doNothing().when(iUserService)
                 .withdrawApplication(email, 1L);
 
-
         // Act + Assert
         mockMvc.perform(delete("/api/v1/users/job-applications/1/jobseeker")
-                        .principal(authentication))
+                .principal(authentication))
                 .andExpect(status().isOk());
     }
 

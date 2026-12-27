@@ -68,6 +68,10 @@ export const API_ENDPOINTS = {
   APPLICATIONS_BY_JOB: (jobId) => `/jobs/applications/${jobId}/employer`,
   COMPANY_APPLICATIONS: "/job-applications/company-applications",
   UPDATE_APPLICATION: "/jobs/applications/employer",
+  JOB_SEEKER_APPLICATION_TIMELINE: (applicationId) =>
+    `/users/job-applications/${applicationId}/timeline/jobseeker`,
+  EMPLOYER_APPLICATION_TIMELINE: (applicationId) =>
+    `/jobs/applications/${applicationId}/timeline/employer`,
 };
 
 // HTTP Headers
