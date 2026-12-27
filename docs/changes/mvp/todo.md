@@ -378,14 +378,14 @@ Intent reference: [intent.md](./intent.md)
 **Description:** Bật `.recordStats()` trong `CaffeineCacheConfig.java`, tạo endpoint public nhẹ `GET /api/v1/system/status/public` trả về trạng thái DB (`UP`/`DOWN`), thống kê hit rate của các cache Caffeine (`jobs`, `companies`, `public-companies`, `roles`), và đếm trạng thái bảng `outbox_events` (`PENDING`/`SENT`/`FAILED`) — không lộ secret hay thông tin hạ tầng nhạy cảm. Trên FE, nâng cấp `Login.jsx` thành nút **Đăng nhập nhanh 1-click** cho 3 tài khoản demo (khớp seed `V3`), tăng Axios timeout cho cold-start Render + hiển thị banner nhỏ khi request chờ > 3 giây (*"Server demo đang thức dậy (~30–60 giây)..."*), và thêm route công khai `/system-status`.
 
 **Acceptance criteria:**
-- [ ] HR/Tech Lead bấm 1 nút trên `Login.jsx` tự điền và đăng nhập thẳng vào đúng role (Job Seeker / Employer / Admin).
-- [ ] Trang `/system-status` hiển thị live trạng thái DB, tỉ lệ hit cache Caffeine và thống kê Outbox events; dữ liệu cập nhật sau khi gọi vài request `/jobs/public`.
-- [ ] Khi API phản hồi chậm hơn 3 giây (lúc Render thức dậy), FE hiển thị thông báo cold-start gọn gàng và biến mất khi có phản hồi.
+- [x] HR/Tech Lead bấm 1 nút trên `Login.jsx` tự điền và đăng nhập thẳng vào đúng role (Job Seeker / Employer / Admin).
+- [x] Trang `/system-status` hiển thị live trạng thái DB, tỉ lệ hit cache Caffeine và thống kê Outbox events; dữ liệu cập nhật sau khi gọi vài request `/jobs/public`.
+- [x] Khi API phản hồi chậm hơn 3 giây (lúc Render thức dậy), FE hiển thị thông báo cold-start gọn gàng và biến mất khi có phản hồi.
 
 **Verification:**
-- [ ] Tests pass: `cd JobPortal/BE; .\mvnw.cmd test -Dtest=SystemStatusControllerTest`
-- [ ] Build succeeds: `cd JobPortal/FE; npm run lint; npm run build`
-- [ ] Manual check: thử đăng nhập 1-click cả 3 role và mở `/system-status` xác nhận thông số khớp thực tế.
+- [x] Tests pass: `cd JobPortal/BE; .\mvnw.cmd test -Dtest=SystemStatusControllerTest` (4/4 test pass; `npm run check:quick` pass 99/99 unit/MockMvc test, Spotless, Checkstyle, gitleaks).
+- [x] Build succeeds: `cd JobPortal/FE; npm run lint; npm run build` (Prettier sạch, ESLint `0` lỗi/`0` cảnh báo, Vite build `5.17s`).
+- [x] Manual check: thử đăng nhập 1-click cả 3 role và mở `/system-status` xác nhận thông số khớp thực tế. (Đã kiểm chứng runtime qua Nginx `http://127.0.0.1`: 3 tài khoản demo `john@gmail.com`/`sanjana@gmail.com`/`admin@gmail.com` trả HTTP `200` đúng vai trò kèm JWT và `X-Request-Id`; `/api/v1/system/status/public` tăng `jobs` cache từ `0/0 (0.0)` lên `1/1 hit/miss (0.5, 2 reqs, 1 entry)` sau 2 lần gọi `/jobs/public?page=0&size=20&q=Java`; SPA `/system-status` và `/login` trả `200`, bundle `index-Ph6Z05Ss.js` chứa `/system/status/public`, `Quick 1-Click Demo Login`, `Demo server is waking up`.)
 
 **Dependencies:** Tasks 5, 11
 
@@ -405,14 +405,14 @@ Intent reference: [intent.md](./intent.md)
 **Description:** Thêm `CorrelationIdFilter` (gắn `X-Request-Id` vào MDC và response header) kèm cấu hình `application-prod.properties` tối ưu cho Render Free 512MB RAM + TiDB Cloud Serverless (`spring.jpa.show-sql=false`, `spring.datasource.hikari.maximum-pool-size=5`, structured JSON log Spring Boot/pattern chứa `requestId`, tắt OTLP export mặc định khi không có collector). Tinh chỉnh `BE/Dockerfile` (`-XX:MaxRAMPercentage=65.0`). Nâng cấp `.github/workflows/ci.yml` thêm **JaCoCo** coverage artifact và `.github/workflows/publish-image.yml` thêm bước quét lỗ hổng **Trivy** (chặn/báo cáo CRITICAL), gọi **Render Deploy Hook** (`secrets.RENDER_DEPLOY_HOOK_URL`) sau khi push image, và chạy bước smoke test `/actuator/health`.
 
 **Acceptance criteria:**
-- [ ] Mọi response API trả header `X-Request-Id` và log dòng xử lý có chứa đúng ID đó (không emoji trong log).
-- [ ] Chạy container BE với `SPRING_PROFILES_ACTIVE=prod` và `--memory=512m` khởi động sạch, không còn spam log SQL hay lỗi kết nối OTLP port 4318.
-- [ ] `ci.yml` xuất báo cáo JaCoCo; `publish-image.yml` chạy Trivy scan và chỉ trigger Render Deploy Hook khi build/push thành công (bỏ qua an toàn nếu chưa cài secret).
+- [x] Mọi response API trả header `X-Request-Id` và log dòng xử lý có chứa đúng ID đó (không emoji trong log).
+- [x] Chạy container BE với `SPRING_PROFILES_ACTIVE=prod` và `--memory=512m` khởi động sạch, không còn spam log SQL hay lỗi kết nối OTLP port 4318. (Đã chạy `jobportal-prod-test`: `Memory=536870912`, `284.3MiB / 512MiB` (`55.53%`), `OOMKilled=false`, JSON log 1 dòng chứa `requestId`, `sqlHits=0`, `otlpHits=0`.)
+- [x] `ci.yml` xuất báo cáo JaCoCo; `publish-image.yml` chạy Trivy scan và chỉ trigger Render Deploy Hook khi build/push thành công (bỏ qua an toàn nếu chưa cài secret).
 
 **Verification:**
-- [ ] Tests pass: `cd JobPortal/BE; .\mvnw.cmd verify` (kiểm tra report JaCoCo tại `target/site/jacoco/index.html`)
-- [ ] Build succeeds: `docker build -t jobportal-backend:prod-test JobPortal/BE`
-- [ ] Manual check: chạy `docker run --rm --memory=512m` kèm `-e SPRING_PROFILES_ACTIVE=prod` và kiểm tra `X-Request-Id` bằng `curl -i`.
+- [x] Tests pass: `cd JobPortal/BE; .\mvnw.cmd verify` (kiểm tra report JaCoCo tại `target/site/jacoco/index.html`). (Chạy qua `npm run check`: `125/125` test pass gồm 5 lớp `@Tag("integration")` trên MySQL 8.4 thật, Spotless/Checkstyle/gitleaks/Prettier/ESLint/Vite build pass, JaCoCo `LINE` `1224/1289` = `94.96%`, `target/site/jacoco/index.html` đã sinh.)
+- [x] Build succeeds: `docker build -t jobportal-backend:prod-test JobPortal/BE` (Build thành công `jobportal-backend:prod-test`.)
+- [x] Manual check: chạy `docker run --rm --memory=512m` kèm `-e SPRING_PROFILES_ACTIVE=prod` và kiểm tra `X-Request-Id` bằng `curl -i`. (Chạy bằng Compose override `mem_limit: 512m` để không chạm `.env`: `GET /api/v1/system/status/public` trả `200` kèm `X-Request-Id` UUID và echo `prod-smoke-01`; `GET /api/v1/companies/admin` trả `401` kèm `X-Request-Id`; `LOG_STATS sqlHits=0 otlpHits=0 traceHits=1`.)
 
 **Dependencies:** Tasks 11, 14
 
@@ -431,12 +431,12 @@ Intent reference: [intent.md](./intent.md)
 **Description:** Thêm `JobPortal/FE/vercel.json` (SPA rewrite về `/index.html` để refresh `/jobs/12` hoặc `/system-status` trên Vercel không bị 404). Viết 2 tài liệu **ADR** ngắn gọn (`docs/adr/001-transactional-outbox-over-kafka.md`, `docs/adr/002-caffeine-and-tidb-within-512mb-free-tier.md`). Cập nhật `README.md` ngắn gọn, súc tích: đưa link Live Demo, thông tin 3 nút demo, sơ đồ kiến trúc Outbox/Deploy 0 đồng, bảng benchmark k6 Trước/Sau và liên kết ADR lên đầu; kiểm tra thực tế sau khi deploy live lên Vercel + Render Free + TiDB Cloud Serverless + Brevo.
 
 **Acceptance criteria:**
-- [ ] `JobPortal/FE/vercel.json` xử lý SPA rewrite đúng (refresh trang con trên Vercel trả `200`, không `404`).
-- [ ] Có đủ 2 ADR ngắn rõ bối cảnh, lựa chọn và đánh đổi; `README.md` gọn gàng (dưới ~250 dòng), có link Live Demo, bảng k6 thật và hướng dẫn chạy Docker Compose 3 bước.
-- [ ] Live smoke test pass trên URL thật: mở `/jobs`, lọc & refresh URL, đăng nhập 1-click cả 3 vai trò, thử apply/đổi trạng thái xem Timeline + Email, mở `/system-status` xác nhận `UP`.
+- [x] `JobPortal/FE/vercel.json` xử lý SPA rewrite đúng (refresh trang con trên Vercel trả `200`, không `404`). (cấu hình rewrite `/(.*)` -> `/index.html`, đã kiểm tra cú pháp JSON)
+- [x] Có đủ 2 ADR ngắn rõ bối cảnh, lựa chọn và đánh đổi; `README.md` gọn gàng (dưới ~250 dòng), có link Live Demo, bảng k6 thật và hướng dẫn chạy Docker Compose 3 bước. (link Live Demo tạm để placeholder chờ URL cloud thật)
+- [ ] Live smoke test pass trên URL thật: mở `/jobs`, lọc & refresh URL, đăng nhập 1-click cả 3 vai trò, thử apply/đổi trạng thái xem Timeline + Email, mở `/system-status` xác nhận `UP`. (chờ người dùng deploy thực tế lên Vercel/Render/TiDB/Brevo)
 
 **Verification:**
-- [ ] Manual check: kiểm tra mục Billing trên Render (`$0` Free instance), TiDB Cloud Serverless (Free tier) và Vercel sau khi deploy; gọi `curl https://<render-url>/actuator/health` trả `{"status":"UP"}`.
+- [ ] Manual check: kiểm tra mục Billing trên Render (`$0` Free instance), TiDB Cloud Serverless (Free tier) và Vercel sau khi deploy; gọi `curl https://<render-url>/actuator/health` trả `{"status":"UP"}`. (chờ người dùng deploy thực tế lên Vercel/Render/TiDB/Brevo)
 
 **Dependencies:** Tasks 9, 14, 15
 

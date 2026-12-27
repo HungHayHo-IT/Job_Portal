@@ -72,9 +72,9 @@ Chi tiết acceptance criteria, lệnh verification và danh sách file nằm �
 - [x] **Checkpoint 3:** Async Workflow & Rate Limit Gate
 
 ### Phase 4: Recruiter 60s Experience, CI/CD Hardening & Zero-Cost Live Deploy (Days 11–13)
-- [ ] Task 14: Add 1-Click Demo Login, Cold-Start UX & Live `/system-status` Page (M)
-- [ ] Task 15: Add Correlation ID Logging, 512MB Prod Tuning & CI/CD Security/Deploy Pipeline (M)
-- [ ] Task 16: Configure Vercel/Render/TiDB/Brevo Live Deploy, ADRs & Portfolio README (S)
+- [x] Task 14: Add 1-Click Demo Login, Cold-Start UX & Live `/system-status` Page (M)
+- [x] Task 15: Add Correlation ID Logging, 512MB Prod Tuning & CI/CD Security/Deploy Pipeline (M)
+- [ ] Task 16: Configure Vercel/Render/TiDB/Brevo Live Deploy, ADRs & Portfolio README (S) *(đã xong 4 file repo; chờ deploy live & smoke test trên Vercel/Render/TiDB/Brevo)*
 - [ ] **Checkpoint 4:** Production Launch & Portfolio Gate
 
 ## Parallelization Opportunities

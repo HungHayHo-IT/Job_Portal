@@ -12,8 +12,8 @@ Job Portal là nền tảng tuyển dụng full-stack kết nối 3 vai trò: �
 
 Hệ thống được tổ chức theo mô hình Modular Monolith gồm 2 thành phần chính:
 
-- **Backend (`JobPortal/BE`):** Java 17, Spring Boot 3.2.4, Spring Web, Spring Security (Stateless JWT qua JJWT 0.12.5, BCrypt), Spring Data JPA (Hibernate `MySQL8Dialect`, `spring.jpa.hibernate.ddl-auto=none`), MySQL 8.4, Flyway (`V1`–`V5`), Spring Cache + Caffeine, Bucket4j 8.23.0 + Caffeine, Spring AOP, Spring Validation, Springdoc OpenAPI/Swagger 2.5.0, Spring Boot Actuator (`health`, `info`). Cổng mặc định `8082`.
-- **Frontend (`JobPortal/FE`):** React 19, Vite 7.1, React Router v7, Tailwind CSS v4, Axios (`src/config/httpClient.js`, timeout 30 giây, gắn `Authorization: Bearer <token>` từ `localStorage`), Nginx reverse proxy (chuyển `/api/` sang `http://backend:8082`, endpoint `/health` trả `200 UP`, fallback SPA về `/index.html`).
+- **Backend (`JobPortal/BE`):** Java 17, Spring Boot 3.2.4, Spring Web, Spring Security (Stateless JWT qua JJWT 0.12.5, BCrypt), Spring Data JPA (Hibernate `MySQL8Dialect`, `spring.jpa.hibernate.ddl-auto=none`), MySQL 8.4, Flyway (`V1`–`V5`), Spring Cache + Caffeine, Bucket4j 8.23.0 + Caffeine, Spring AOP, Spring Validation, Springdoc OpenAPI/Swagger 2.5.0, Spring Boot Actuator (`health`, `info`). Cổng mặc định `8082` (hỗ trợ `${PORT:8082}` và cấu hình `application-prod.properties` tối ưu 512MB RAM / TiDB Cloud Serverless: `show-sql=false`, HikariCP `maximum-pool-size=5`, Tomcat `threads.max=25`, tắt OTLP export mặc định, structured JSON log 1 dòng chứa `requestId`, hạ log `LoggingAndPerformanceAspect` xuống `WARN`).
+- **Frontend (`JobPortal/FE`):** React 19, Vite 7.1, React Router v7, Tailwind CSS v4, Axios (`src/config/httpClient.js`, timeout 65 giây để chờ cold-start Render Free, hiển thị banner thông báo khi request chờ > 3 giây, gắn `Authorization: Bearer <token>` từ `localStorage`), Nginx reverse proxy (chuyển `/api/` sang `http://backend:8082`, endpoint `/health` trả `200 UP`, fallback SPA về `/index.html`).
 
 ## 3. Vai trò người dùng & Luồng nghiệp vụ hiện tại
 
@@ -23,7 +23,8 @@ Hệ thống được tổ chức theo mô hình Modular Monolith gồm 2 thành
 - Xem chi tiết việc làm (`/jobs/:id`) qua `GET /api/v1/jobs/{id}/public`; chỉ hiển thị tin khác trạng thái `DRAFT`. Khi Employer mở từ `/employer/jobs`, màn hình giữ `location.state.job` để xem trực tiếp cả tin `DRAFT`.
 - Xem danh sách công ty (`/companies`) và chi tiết công ty (`/companies/:id`).
 - Đăng ký tài khoản `ROLE_JOB_SEEKER` (`/register`), có kiểm tra trùng email và số điện thoại qua `RegisterValidationAspect`.
-- Đăng nhập (`/login`), có hàm `fillDemoCredentials` để điền sẵn thông tin 3 tài khoản demo vào biểu mẫu.
+- Đăng nhập (`/login`), tích hợp khung **Quick 1-Click Demo Login** (bấm 1 lần tự điền và đăng nhập thẳng cho 3 tài khoản demo `john@gmail.com`, `sanjana@gmail.com`, `admin@gmail.com` khớp seed `V3`, tự điều hướng về trang mặc định theo vai trò nếu không có `location.state.from`).
+- Xem trang trạng thái vận hành trực tiếp (`/system-status`) gồm trạng thái kết nối và độ trễ DB, chỉ số hit rate/entries của 4 vùng cache Caffeine và số lượng sự kiện `outbox_events` theo trạng thái.
 - Gửi tin nhắn liên hệ (`/contact`).
 - Chuyển đổi giao diện sáng/tối (`ThemeContext`).
 
@@ -108,7 +109,12 @@ Hệ thống được tổ chức theo mô hình Modular Monolith gồm 2 thành
 | GET | `/api/v1/contacts/page/admin` | `ROLE_ADMIN` | Danh sách tin `NEW` có phân trang và sắp xếp (`pageNumber`, `pageSize`, `sortBy`, `sortDir`) |
 | PATCH | `/api/v1/contacts/{id}/status/admin` | `ROLE_ADMIN` | Đóng tin liên hệ (`CLOSED`) |
 
-### 4.6. Tài liệu API & Actuator (Public)
+### 4.6. System (`/api/v1/system`)
+| Method | Endpoint | Quyền | Mô tả |
+| --- | --- | --- | --- |
+| GET | `/api/v1/system/status/public` | Public | Trả trạng thái DB (`UP`/`DOWN`, `responseTimeMs`), thống kê hit rate của 4 cache Caffeine (`jobs`, `companies`, `public-companies`, `roles`), số lượng `outbox_events` gom theo trạng thái (`PENDING`, `PROCESSING`, `SENT`, `FAILED`, `total`) và `checkedAt`. Trả HTTP `200` với `Cache-Control: no-store` cả khi DB lỗi (lúc đó `status: "DOWN"`, `outbox: null`, không lộ chi tiết/URL DB). |
+
+### 4.7. Tài liệu API & Actuator (Public)
 - Swagger/OpenAPI: `/swagger-ui/**`, `/v3/api-docs/**`, `/swagger-ui.html`, `/webjars/**`.
 - Actuator: `/actuator/health`, `/actuator/health/**`, `/actuator/info` (`show-details=never`).
 
@@ -138,7 +144,8 @@ Hệ thống được tổ chức theo mô hình Modular Monolith gồm 2 thành
   - `409`: `ConflictException`, `RegistrationValidationException`.
   - `400`: `BadRequestException`, `IllegalArgumentException`, malformed request (`HttpMessageNotReadableException`, `JsonProcessingException`, `MethodArgumentTypeMismatchException`, `MissingServletRequestParameterException`), validation (`MethodArgumentNotValidException`, `HandlerMethodValidationException`).
   - `500`: `Exception` chung, trả thông điệp an toàn, không lộ stack trace hay chi tiết DB.
-- **CORS:** Cấu hình qua `APP_CORS_ALLOWED_ORIGINS` (mặc định `http://localhost:5173`), cho phép credentials, `allowed-methods=*`, `allowed-headers=*`, `max-age=3600`.
+- **Correlation ID (`CorrelationIdFilter`):** Đăng ký qua `FilterRegistrationBean` chạy trước Spring Security (`Ordered.HIGHEST_PRECEDENCE + 1`, url `/*`, không gắn `@Component` để tránh đăng ký trùng hoặc bị AOP proxy). Đọc header `X-Request-Id` nếu khớp whitelist `^[A-Za-z0-9._-]{1,64}$` (ngược lại sinh UUID mới chống log injection), gắn vào MDC `requestId` và response header `X-Request-Id` trước khi vào chain để cả lỗi `401`/`403`/`429` đều có mã truy vết; ghi 1 dòng access log ASCII (`HTTP <method> <uri> status=<code> durationMs=<ms>`) và xóa MDC trong `finally`. `logging.pattern.console` trong `application.properties` in `[%X{requestId:--}]`, còn `application-prod.properties` xuất JSON 1 dòng chứa `requestId`.
+- **CORS:** Cấu hình qua `APP_CORS_ALLOWED_ORIGINS` (mặc định `http://localhost:5173`), cho phép credentials, `allowed-methods=*`, `allowed-headers=*`, `exposed-headers` gồm `X-Request-Id`, `X-Rate-Limit-Remaining`, `Retry-After`, `max-age=3600`.
 
 ## 6. Cơ sở dữ liệu & Flyway Migrations (`V1`–`V5`)
 
@@ -170,7 +177,7 @@ Schema được quản lý bằng Flyway tại `JobPortal/BE/src/main/resources/
 
 ## 8. Caching, AOP, Auditing & Hiệu năng
 
-- **Caffeine Cache (`CaffeineCacheConfig` + `application.properties`):** Quản lý 4 vùng cache:
+- **Caffeine Cache (`CaffeineCacheConfig` + `application.properties`):** Bật `.recordStats()` trên cả 4 vùng cache để cung cấp số liệu hit rate cho `/api/v1/system/status/public`:
   - `jobs`: TTL 10 phút, tối đa 5.000 mục (cấu hình override từ `application.properties`).
   - `companies`: TTL 10 phút, tối đa 500 mục (cấu hình override từ `application.properties`).
   - `public-companies`: TTL 5 phút, tối đa 100 mục (dùng giá trị mặc định trong `CaffeineCacheConfig`).
@@ -185,9 +192,9 @@ Schema được quản lý bằng Flyway tại `JobPortal/BE/src/main/resources/
 - **Context providers:** `AuthProvider`, `JobsDataProvider`, `JobProvider`, `CompaniesProvider`, `ThemeProvider`.
 - **Phân quyền route:** Thành phần `ProtectedRoute` giới hạn theo `allowedRoles`.
 - **Component & Service dùng chung:** `src/components/ApplicationTimeline.jsx` hiển thị thanh giai đoạn (`PENDING`, `IN_REVIEW`, `INTERVIEW`, `HIRED`, bổ sung `REJECTED` nếu bị từ chối) và danh sách mốc lịch sử trạng thái (hỗ trợ loading skeleton, lỗi, rỗng và làm mới) qua 2 hàm `getJobSeekerApplicationTimeline` và `getEmployerApplicationTimeline` trong `src/services/jobApplicationService.js` (endpoint khai báo tại `src/config/api.js`, đều gửi kèm Bearer JWT).
-- **HTTP client (`src/config/httpClient.js`):** Tự gắn header `Authorization: Bearer <token>` từ `localStorage` cho endpoint không công khai (không gửi token trên `/auth/login/public`, `/auth/register/public`, `/companies/public`, `/contacts/public`, `/jobs/public`, `/jobs/{id}/public`). Khi nhận HTTP `401` ngoài luồng đăng nhập, tự xóa `authToken` và `jobPortalUser` rồi chuyển về `/login`.
+- **HTTP client (`src/config/httpClient.js`):** Dùng timeout `API_TIMEOUT = 65000` ms và theo dõi thời gian chờ từng request để bật `ColdStartBanner` trong `Layout.jsx` khi có request > 3 giây (tự ẩn ngay khi phản hồi xong hoặc bị hủy qua `AbortController`). Tự gắn header `Authorization: Bearer <token>` từ `localStorage` cho endpoint không công khai (không gửi token trên `/auth/login/public`, `/auth/register/public`, `/companies/public`, `/contacts/public`, `/jobs/public`, `/jobs/{id}/public`, `/system/status/public`). Khi nhận HTTP `401` ngoài luồng đăng nhập, tự xóa `authToken` và `jobPortalUser` rồi chuyển về `/login`.
 - **Danh sách routes (`src/App.jsx`):**
-  - Public: `/`, `/jobs`, `/jobs/:id`, `/companies`, `/companies/:id`, `/login`, `/register`, `/contact`.
+  - Public: `/`, `/jobs`, `/jobs/:id`, `/companies`, `/companies/:id`, `/login`, `/register`, `/contact`, `/system-status`.
   - `ROLE_JOB_SEEKER`: `/profile`, `/applied-jobs`, `/saved-jobs`.
   - `ROLE_EMPLOYER`: `/post-job`, `/employer/jobs`, `/job-applicants/:jobId`.
   - `ROLE_ADMIN`: `/admin`, `/admin/companies`, `/admin/employers`, `/admin/contact-messages`.
@@ -195,14 +202,15 @@ Schema được quản lý bằng Flyway tại `JobPortal/BE/src/main/resources/
 ## 10. Đóng gói, Kiểm thử & CI/CD hiện tại
 
 - **Docker:**
-  - Backend (`JobPortal/BE/Dockerfile`): multi-stage `eclipse-temurin:17-jdk-alpine` -> `eclipse-temurin:17-jre-alpine`, chạy bằng user non-root `spring`, tham số JVM `-XX:MaxRAMPercentage=75.0`, healthcheck `/actuator/health`.
+  - Backend (`JobPortal/BE/Dockerfile`): multi-stage `eclipse-temurin:17-jdk-alpine` -> `eclipse-temurin:17-jre-alpine`, chạy bằng user non-root `spring`, tham số JVM `-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError`, healthcheck `/actuator/health` theo `${PORT:-8082}`.
   - Frontend (`JobPortal/FE/Dockerfile`): multi-stage `node:20-alpine` (`npm ci`, `npm run lint`, `npm run build`, `VITE_API_BASE_URL=/api/v1`) -> `nginx:alpine`, healthcheck `/health`.
   - MySQL (`JobPortal/BE/src/main/resources/sql/Dockerfile.mysql`): từ `mysql:8.4` (dữ liệu và schema khởi tạo qua Flyway của Backend).
   - Compose (`JobPortal/docker-compose.yml`): MySQL cổng host `3308`, Backend cổng `8082` (truyền thêm biến tùy chọn `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`), Frontend cổng `80`.
 - **Kubernetes cục bộ (`JobPortal/k8s/`, `kind-config.yaml`):** Namespace `jobportal`, 2 replica Backend (`hunghayho/job-portal-backend:v1.0.1`, rolling update `maxUnavailable: 0`, startup/readiness/liveness probes `/actuator/health`), 2 replica Frontend (`hunghayho/job-portal-frontend:v1.0.1`, probes `/health`), MySQL kèm PVC, ConfigMap và `secret.example.yaml`.
+- **Triển khai Vercel & Tài liệu kiến trúc (`JobPortal/FE/vercel.json`, `docs/adr/`, `README.md`):** `vercel.json` cấu hình SPA rewrite `/(.*)` -> `/index.html` để refresh trang con trên Vercel trả `200`; 2 ADR ghi lại quyết định dùng Transactional Outbox (`docs/adr/001-transactional-outbox-over-kafka.md`) và Caffeine + TiDB Cloud Serverless trong giới hạn 512MB (`docs/adr/002-caffeine-and-tidb-within-512mb-free-tier.md`); `README.md` rút gọn phục vụ portfolio kèm benchmark k6 thật và quickstart Docker Compose 3 bước.
 - **GitHub Actions:**
-  - `.github/workflows/ci.yml`: kích hoạt khi `push` lên mọi nhánh (`branches: ["**"]`), `pull_request` vào `main`, hoặc `workflow_dispatch`; job `check` (MySQL 8.4 service, cài `gitleaks` v8.30.1 kèm kiểm tra SHA-256 và chạy `gitleaks dir . --redact --no-banner` fail-fast trước tiên, sau đó cài Java 17, Node 20, `npm --prefix JobPortal/FE ci`, chạy `npm run check`, upload `surefire-reports` và `jacoco` khi thất bại, không dùng secret nào); job `docker-build` chạy sau `check` trên `main`/PR/`workflow_dispatch`.
-  - `.github/workflows/publish-image.yml`: build và push image Backend/Frontend lên Docker Hub khi push nhánh `main`, tag `v*.*.*` hoặc chạy thủ công.
+  - `.github/workflows/ci.yml`: kích hoạt khi `push` lên mọi nhánh (`branches: ["**"]`), `pull_request` vào `main`, hoặc `workflow_dispatch`; job `check` (MySQL 8.4 service, cài `gitleaks` v8.30.1 kèm kiểm tra SHA-256 và chạy `gitleaks dir . --redact --no-banner` fail-fast trước tiên, sau đó cài Java 17, Node 20, `npm --prefix JobPortal/FE ci`, chạy `npm run check`, luôn upload artifact `jacoco-coverage-report` với `if: always()` (lưu 14 ngày) và upload `backend-surefire-reports` khi thất bại (lưu 7 ngày), không dùng secret nào); job `docker-build` chạy sau `check` trên `main`/PR/`workflow_dispatch`.
+  - `.github/workflows/publish-image.yml`: build image cục bộ rồi quét lỗ hổng `CRITICAL` bằng Trivy (`aquasecurity/trivy-action@v0.36.0`, `ignore-unfixed: true`, hiện bật `continue-on-error: true` để báo cáo trước khi nâng cấp Spring Boot/audit base image), sau đó build & push Backend/Frontend lên Docker Hub khi push nhánh `main`, tag `v*.*.*` hoặc chạy thủ công; job Backend gọi `secrets.RENDER_DEPLOY_HOOK_URL` (không in URL, bỏ qua an toàn nếu trống) và smoke test `${RENDER_SERVICE_URL}/actuator/health` (tối đa 24 lần x 10s, bỏ qua nếu chưa cấu hình `vars.RENDER_SERVICE_URL`).
 - **Quality Harness ở thư mục gốc (`package.json`, `scripts/run-check.mjs`, `.gitleaks.toml`):**
   - `npm run check`: chạy fail-fast theo thứ tự: quét secret (`gitleaks dir . --redact --no-banner`, bỏ qua đường dẫn gitignore như `.env`, `target/`, `node_modules/`, `dist/`, `.git/`), Backend (`spotless:check`, `checkstyle:check` với `CyclomaticComplexity` tối đa `15`, `verify` kèm cổng JaCoCo `LINE` >= `80%`), Frontend (`format:check` bằng Prettier, `eslint . --max-warnings=0` gồm React/Hooks/`jsx-a11y`/`complexity` <= `15`, `vite build`). Ghi chú: `react/prop-types` tắt vì React 19 đã bỏ runtime `propTypes`.
   - `npm run check:quick`: giống `npm run check` nhưng Backend bỏ qua nhóm `@Tag("integration")` (`-Dgroups=!integration`) và không chạy cổng JaCoCo full.
@@ -210,7 +218,8 @@ Schema được quản lý bằng Flyway tại `JobPortal/BE/src/main/resources/
 - **Hooks:**
   - `lefthook.yml` + `scripts/lefthook-tasks.mjs` (pre-commit, `piped: true`): chạy `gitleaks protect --staged --redact --no-banner`, format & re-stage file staged, lint và compile/build (bỏ qua tests).
   - `.agents/hooks.json`: `Stop` (`.agents/hooks/stop-check-quick.mjs`, chạy `npm run check:quick` và chặn tối đa 1 lần qua `continuationActive`/`executionNum`), `PreToolUse` (`.agents/hooks/block-env-edit.mjs`, chặn ghi/sửa file `.env*` trừ `.env.example`, vẫn cho phép đọc).
-- **Bộ test Backend hiện có (`JobPortal/BE/src/test/java/com/example/BE/` — 14 lớp, 5 lớp integration gắn `@Tag("integration")`):**
+- **Project Subagents & MCP (`.agents/agents/`, `.agents/mcp_config.json`):** `reviewer` (read-only branch review theo `docs/REVIEW.md`, `docs/spec.md`, `docs/STANDARDS.md`, frontmatter `model: flash` kèm gợi ý gọi `Gemini Helium (High)`), `ui-check` (kiểm tra UI/brand trên trình duyệt qua Playwright MCP server, lưu ảnh vào `.playwright-mcp/` đã gitignore, không sửa code, frontmatter `model: flash` kèm gợi ý gọi `Gemini Helium (High)`), và cấu hình Playwright MCP tại `.agents/mcp_config.json`.
+- **Bộ test Backend hiện có (`JobPortal/BE/src/test/java/com/example/BE/` — 16 lớp, 5 lớp integration gắn `@Tag("integration")`):**
   - Integration (`@Tag("integration")`): `BeApplicationTests`, `controller/JobSearchApiTest`, `controller/ApplicationTimelineApiTest`, `outbox/OutboxRelayWorkerTest`, `service/JobConcurrencyAndCacheTest`
-  - Unit / MockMvc / Security: `security/SecurityAuthorizationTest`, `security/RateLimitFilterTest`, `exception/GlobalExceptionHandlerTest`, `controller/UserControllerTest`, `service/JobServiceAuthorizationTest`, `service/UserServiceImplTest`, `service/ContactServiceImplTest`, `unit/MapperAndAuthUnitTest`, `unit/CompanyAndAspectsUnitTest`
+  - Unit / MockMvc / Security: `security/SecurityAuthorizationTest`, `security/RateLimitFilterTest`, `system/SystemStatusControllerTest`, `logging/CorrelationIdFilterTest`, `exception/GlobalExceptionHandlerTest`, `controller/UserControllerTest`, `service/JobServiceAuthorizationTest`, `service/UserServiceImplTest`, `service/ContactServiceImplTest`, `unit/MapperAndAuthUnitTest`, `unit/CompanyAndAspectsUnitTest`
   - Helper test: `security/TestJwtHelper` (tạo signing key động cho test, không hardcode secret)
