@@ -41,11 +41,13 @@ public class CaffeineCacheConfig {
     @Bean
     public CacheManager caffeineCacheManager() {
 
+        // Bật recordStats() để đo hit rate cho endpoint /api/v1/system/status/public.
         CaffeineCache jobsCache = new CaffeineCache(
                 "jobs",
                 Caffeine.newBuilder()
                         .expireAfterWrite(jobsCacheTtlMinutes, TimeUnit.MINUTES)
                         .maximumSize(jobsCacheMaxSize)
+                        .recordStats()
                         .build());
 
         CaffeineCache companiesCache = new CaffeineCache(
@@ -53,6 +55,7 @@ public class CaffeineCacheConfig {
                 Caffeine.newBuilder()
                         .expireAfterWrite(companiesCacheTtlMinutes, TimeUnit.MINUTES)
                         .maximumSize(companiesCacheMaxSize)
+                        .recordStats()
                         .build());
 
         CaffeineCache publicCompaniesCache = new CaffeineCache(
@@ -62,6 +65,7 @@ public class CaffeineCacheConfig {
                                 publicCompaniesCacheTtlMinutes,
                                 TimeUnit.MINUTES)
                         .maximumSize(publicCompaniesCacheMaxSize)
+                        .recordStats()
                         .build());
 
         CaffeineCache rolesCache = new CaffeineCache(
@@ -69,6 +73,7 @@ public class CaffeineCacheConfig {
                 Caffeine.newBuilder()
                         .expireAfterWrite(rolesCacheTtlDays, TimeUnit.DAYS)
                         .maximumSize(rolesCacheMaxSize)
+                        .recordStats()
                         .build());
 
         SimpleCacheManager manager = new SimpleCacheManager();

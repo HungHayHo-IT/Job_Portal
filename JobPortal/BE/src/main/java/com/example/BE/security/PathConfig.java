@@ -22,6 +22,7 @@ public class PathConfig {
                 "/api/v1/auth/register/public",
                 "/api/v1/auth/login/public",
                 "/api/v1/contacts/public",
+                "/api/v1/system/status/public",
                 "/swagger-ui/**",
                 "/v3/api-docs/**",
                 "/swagger-ui.html",

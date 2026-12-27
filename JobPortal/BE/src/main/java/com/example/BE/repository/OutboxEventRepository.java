@@ -22,6 +22,10 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
 
     long countByStatus(OutboxEvent.Status status);
 
+    // Đếm gom theo status trong 1 truy vấn (dùng index status, next_retry_at) cho /api/v1/system/status/public.
+    @Query("SELECT e.status, COUNT(e) FROM OutboxEvent e GROUP BY e.status")
+    List<Object[]> countGroupedByStatus();
+
     // Chuyển PENDING -> PROCESSING nguyên tử để tránh nhiều worker xử lý trùng cùng 1 sự kiện.
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE OutboxEvent e SET e.status = :processing, e.updatedAt = :now " +

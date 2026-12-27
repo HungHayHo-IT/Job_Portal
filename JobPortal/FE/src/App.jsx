@@ -21,6 +21,7 @@ import MyJobs from "./pages/MyJobs";
 import JobApplicants from "./pages/JobApplicants";
 import Profile from "./pages/Profile";
 import Contact from "./pages/Contact";
+import SystemStatus from "./pages/SystemStatus";
 import Dashboard from "./pages/admin/Dashboard";
 import CompanyManagement from "./pages/admin/CompanyManagement";
 import EmployerManagement from "./pages/admin/EmployerManagement";
@@ -133,8 +134,9 @@ function App() {
                     <Route path="login" element={<Login />} />
                     <Route path="register" element={<Register />} />
 
-                    {/* Contact Route */}
+                    {/* Contact & System Status Routes */}
                     <Route path="contact" element={<Contact />} />
+                    <Route path="system-status" element={<SystemStatus />} />
                   </Route>
                 </Routes>
               </Router>

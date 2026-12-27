@@ -5,20 +5,24 @@ import { useTheme } from "../context/ThemeContext";
 
 const DEMO_ACCOUNTS = [
   {
-    type: "employer",
-    label: "Employer",
-    email: "sanjana@gmail.com",
-    password: "EazyBytes@1803",
-    userType: "employer",
-    labelClass: "text-purple-700",
-  },
-  {
     type: "jobSeeker",
     label: "Job Seeker",
     email: "john@gmail.com",
     password: "EazyBytes@1803",
     userType: "jobSeeker",
-    labelClass: "text-blue-700",
+    description: "Browse jobs, apply & view timeline",
+    badgeClass:
+      "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800",
+  },
+  {
+    type: "employer",
+    label: "Employer",
+    email: "sanjana@gmail.com",
+    password: "EazyBytes@1803",
+    userType: "employer",
+    description: "TechCorp Inc. · Manage jobs & applicants",
+    badgeClass:
+      "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800",
   },
   {
     type: "admin",
@@ -26,65 +30,63 @@ const DEMO_ACCOUNTS = [
     email: "admin@gmail.com",
     password: "EazyBytes@1803",
     userType: "admin",
-    labelClass: "text-blue-700",
+    description: "Manage companies, employers & messages",
+    badgeClass:
+      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800",
   },
 ];
 
-const DemoCredentialsSection = ({
-  isDark,
-  showDemoCredentials,
-  onToggle,
-  onSelect,
-}) => (
-  <div className="mb-6">
-    <button
-      type="button"
-      onClick={onToggle}
-      className={`w-full p-3 ${
-        isDark
-          ? "bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-700 text-blue-300 hover:from-blue-800/30 hover:to-purple-800/30"
-          : "bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 text-blue-700 hover:from-blue-100 hover:to-purple-100"
-      } rounded-xl transition-all duration-300 text-sm font-medium`}
-    >
-      {showDemoCredentials ? "Hide" : "Show"} Demo Credentials
-    </button>
+const ROLE_DEFAULT_ROUTE = {
+  ROLE_JOB_SEEKER: "/applied-jobs",
+  ROLE_EMPLOYER: "/employer/jobs",
+  ROLE_ADMIN: "/admin",
+};
 
-    {showDemoCredentials && (
-      <div
-        className={`mt-4 p-4 ${
-          isDark
-            ? "bg-gradient-to-r from-gray-800 to-blue-900/30 border border-gray-700"
-            : "bg-gradient-to-r from-gray-50 to-blue-50 border border-gray-200"
-        } rounded-xl`}
-      >
-        <p
-          className={`text-sm ${isDark ? "text-gray-300" : "text-gray-600"} mb-3 font-medium`}
-        >
-          Try these demo accounts:
-        </p>
-        <div className="space-y-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <button
-              key={account.type}
-              type="button"
-              onClick={() => onSelect(account)}
-              className={`w-full p-2 text-left ${
-                isDark
-                  ? "bg-gray-700 border border-gray-600 hover:bg-gray-600"
-                  : "bg-white border border-gray-200 hover:bg-gray-50"
-              } rounded-lg transition-colors text-sm`}
-            >
-              <div className={`font-medium ${account.labelClass}`}>
+const DemoCredentialsSection = ({
+  isLoading,
+  activeDemoType,
+  onQuickLogin,
+}) => (
+  <div className="mb-6 rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
+    <div className="mb-3">
+      <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+        Quick 1-Click Demo Login
+      </h2>
+      <p className="text-xs text-gray-600 dark:text-gray-400">
+        Select a role to fill credentials and sign in right away.
+      </p>
+    </div>
+    <div className="space-y-2">
+      {DEMO_ACCOUNTS.map((account) => {
+        const isCurrent = activeDemoType === account.type;
+        return (
+          <button
+            key={account.type}
+            type="button"
+            disabled={isLoading}
+            onClick={() => onQuickLogin(account)}
+            className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${account.badgeClass}`}
+              >
                 {account.label}
-              </div>
-              <div className="text-gray-500">
-                {account.email} / {account.password}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-    )}
+              </span>
+              <span className="text-xs font-semibold text-primary-600 dark:text-primary-400">
+                {isCurrent ? "Signing in..." : "Sign in"}
+              </span>
+            </div>
+            <div className="mt-1.5 text-xs font-medium text-gray-800 dark:text-gray-200">
+              {account.email}
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              {account.description}
+            </div>
+          </button>
+        );
+      })}
+    </div>
   </div>
 );
 
@@ -130,14 +132,14 @@ const Login = () => {
   });
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [showDemoCredentials, setShowDemoCredentials] = useState(false);
+  const [activeDemoType, setActiveDemoType] = useState(null);
 
   const { login, isLoading } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const isDark = theme === "dark";
-  const from = location.state?.from?.pathname || "/";
+  const fromPath = location.state?.from?.pathname;
 
   useEffect(() => {
     if (location.state?.message) {
@@ -148,16 +150,59 @@ const Login = () => {
     }
   }, [location]);
 
+  const ROLE_ROUTE_RULES = [
+    { prefix: "/admin", role: "ROLE_ADMIN" },
+    { prefix: "/employer", role: "ROLE_EMPLOYER" },
+    { prefix: "/post-job", role: "ROLE_EMPLOYER" },
+    { prefix: "/job-applicants", role: "ROLE_EMPLOYER" },
+    { prefix: "/applied-jobs", role: "ROLE_JOB_SEEKER" },
+    { prefix: "/saved-jobs", role: "ROLE_JOB_SEEKER" },
+    { prefix: "/profile", role: "ROLE_JOB_SEEKER" },
+  ];
+
+  const isPathAllowedForRole = (path, role) => {
+    if (!path) {
+      return false;
+    }
+    const rule = ROLE_ROUTE_RULES.find((item) => path.startsWith(item.prefix));
+    return !rule || rule.role === role;
+  };
+
+  const navigateAfterLogin = (role, preferDefault = false) => {
+    const target =
+      preferDefault || !isPathAllowedForRole(fromPath, role)
+        ? ROLE_DEFAULT_ROUTE[role] || "/"
+        : fromPath;
+    navigate(target, { replace: true });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    const result = await login(
-      formData.email,
-      formData.password,
-      formData.userType
-    );
+    const result = await login(formData.email, formData.password);
     if (result.success) {
-      navigate(from, { replace: true });
+      navigateAfterLogin(result.user?.role, false);
+    } else {
+      setError(result.error);
+    }
+  };
+
+  const handleDemoLogin = async (account) => {
+    if (isLoading) {
+      return;
+    }
+    setActiveDemoType(account.type);
+    setError("");
+    setSuccessMessage("");
+    setFormData({
+      email: account.email,
+      password: account.password,
+      userType: account.userType,
+    });
+    const result = await login(account.email, account.password);
+    setActiveDemoType(null);
+    if (result.success) {
+      navigateAfterLogin(result.user?.role, true);
     } else {
       setError(result.error);
     }
@@ -207,16 +252,9 @@ const Login = () => {
           </div>
 
           <DemoCredentialsSection
-            isDark={isDark}
-            showDemoCredentials={showDemoCredentials}
-            onToggle={() => setShowDemoCredentials(!showDemoCredentials)}
-            onSelect={(account) =>
-              setFormData({
-                email: account.email,
-                password: account.password,
-                userType: account.userType,
-              })
-            }
+            isLoading={isLoading}
+            activeDemoType={activeDemoType}
+            onQuickLogin={handleDemoLogin}
           />
 
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -228,6 +266,7 @@ const Login = () => {
                 id="login-email"
                 type="email"
                 name="email"
+                autoComplete="email"
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -244,6 +283,7 @@ const Login = () => {
                 id="login-password"
                 type="password"
                 name="password"
+                autoComplete="current-password"
                 value={formData.password}
                 onChange={handleChange}
                 required

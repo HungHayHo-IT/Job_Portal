@@ -49,6 +49,7 @@ const DesktopNavLinks = ({ isActive }) => (
       {[
         { to: "/jobs", label: "Find Jobs" },
         { to: "/companies", label: "Companies" },
+        { to: "/system-status", label: "System Status" },
       ].map(({ to, label }) => {
         const active = isActive(to);
         return (
@@ -259,6 +260,13 @@ const MobileMenu = ({
         onClick={onClose}
       >
         Companies
+      </Link>
+      <Link
+        to="/system-status"
+        className="text-gray-700 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400 block px-3 py-2 text-base font-medium transition-colors"
+        onClick={onClose}
+      >
+        System Status
       </Link>
 
       {isAuthenticated ? (

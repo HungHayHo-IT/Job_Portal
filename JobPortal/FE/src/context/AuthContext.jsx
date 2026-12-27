@@ -150,7 +150,7 @@ const resolveAuthError = (error, fallbackLabel, allowFieldErrors = false) => {
     return {
       success: false,
       error:
-        "Cannot connect to server. Please check if backend is running on http://localhost:8080",
+        "Cannot connect to server. If the demo server is waking up, please wait a moment and try again.",
     };
   }
   console.error("[Auth] Unexpected error:", error.message);
@@ -213,15 +213,18 @@ export const AuthProvider = ({ children }) => {
     setIsLoading(false);
   }, []);
 
-  // Save user to localStorage whenever user changes
+  // Chờ đọc xong phiên đăng nhập ban đầu mới đồng bộ localStorage để tránh xóa authToken khi reload trang bảo vệ.
   useEffect(() => {
+    if (isLoading) {
+      return;
+    }
     if (user) {
       localStorage.setItem("jobPortalUser", JSON.stringify(user));
     } else {
       localStorage.removeItem("jobPortalUser");
       localStorage.removeItem("authToken");
     }
-  }, [user]);
+  }, [user, isLoading]);
 
   const login = async (email, password) => {
     setIsLoading(true);

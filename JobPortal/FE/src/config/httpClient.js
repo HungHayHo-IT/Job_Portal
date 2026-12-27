@@ -1,5 +1,56 @@
 import axios from "axios";
-import { API_BASE_URL } from "./api";
+import { API_BASE_URL, API_TIMEOUT } from "./api";
+
+const COLD_START_DELAY_MS = 3000;
+const pendingTimers = new Map();
+const slowTokens = new Set();
+const coldStartListeners = new Set();
+let coldStartVisible = false;
+
+const syncColdStartState = () => {
+  const next = slowTokens.size > 0;
+  if (next === coldStartVisible) {
+    return;
+  }
+  coldStartVisible = next;
+  coldStartListeners.forEach((listener) => listener());
+};
+
+const trackRequestStart = (config) => {
+  if (!config) {
+    return;
+  }
+  const token = Symbol("cold-start");
+  config._coldStartToken = token;
+  const timerId = setTimeout(() => {
+    pendingTimers.delete(token);
+    slowTokens.add(token);
+    syncColdStartState();
+  }, COLD_START_DELAY_MS);
+  pendingTimers.set(token, timerId);
+};
+
+const trackRequestEnd = (config) => {
+  const token = config?._coldStartToken;
+  if (!token) {
+    return;
+  }
+  delete config._coldStartToken;
+  const timerId = pendingTimers.get(token);
+  if (timerId !== undefined) {
+    clearTimeout(timerId);
+    pendingTimers.delete(token);
+  }
+  slowTokens.delete(token);
+  syncColdStartState();
+};
+
+export const subscribeColdStart = (listener) => {
+  coldStartListeners.add(listener);
+  return () => coldStartListeners.delete(listener);
+};
+
+export const getColdStartState = () => coldStartVisible;
 
 /**
  * Create axios instance with default configuration
@@ -7,7 +58,7 @@ import { API_BASE_URL } from "./api";
 // Dùng Bearer JWT thuần trong header, bỏ withCredentials và pre-flight CSRF để tránh lỗi cookie cross-domain.
 const httpClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: API_TIMEOUT,
   headers: {
     "Content-Type": "application/json",
   },
@@ -23,6 +74,7 @@ const PUBLIC_ENDPOINTS = [
   "/companies/public",
   "/contacts/public",
   "/jobs/public",
+  "/system/status/public",
 ];
 
 // Pattern cho route công khai có path variable như /jobs/{id}/public để không gửi token cũ/hết hạn.
@@ -63,9 +115,11 @@ httpClient.interceptors.request.use(
       }
     }
 
+    trackRequestStart(config);
     return config;
   },
   (error) => {
+    trackRequestEnd(error?.config);
     console.error("[HTTP Request Error]", error);
     return Promise.reject(error);
   }
@@ -77,9 +131,11 @@ httpClient.interceptors.request.use(
  */
 httpClient.interceptors.response.use(
   (response) => {
+    trackRequestEnd(response?.config);
     return response;
   },
   (error) => {
+    trackRequestEnd(error?.config);
     // Bỏ qua log lỗi cho các request bị hủy chủ động bằng AbortController (debounce / đổi trang / unmount).
     if (axios.isCancel(error)) {
       return Promise.reject(error);
