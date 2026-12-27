@@ -110,9 +110,9 @@ export const CompaniesProvider = ({ children }) => {
     return companies.find((c) => c.id === id) || null;
   };
 
-  const forceRefresh = async () => {
+  const forceRefresh = useCallback(async () => {
     await loadCompanies(true);
-  };
+  }, [loadCompanies]);
 
   const getCacheAge = () => {
     if (!lastFetchTime) return null;

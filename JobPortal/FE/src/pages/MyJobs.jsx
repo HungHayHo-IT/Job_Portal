@@ -85,7 +85,7 @@ const StatusConfirmModal = ({ pendingStatusChange, onCancel, onConfirm }) => {
 
 const MyJobs = () => {
   const { isEmployer, isAuthenticated } = useAuth();
-  const { forceRefresh } = useJobsData();
+  const { forceRefresh } = useJobsData({ autoLoad: false });
   const [jobs, setJobs] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -110,14 +110,13 @@ const MyJobs = () => {
           logo: jobsData[0].companyLogo,
         });
       }
-      await forceRefresh();
     } catch (err) {
       console.error("Error fetching jobs:", err);
       setError(err.response?.data?.message || "Failed to fetch jobs");
     } finally {
       setIsLoading(false);
     }
-  }, [forceRefresh]);
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated && isEmployer) {
@@ -155,6 +154,7 @@ const MyJobs = () => {
           job.id === jobId ? transformJob(response.data) : job
         )
       );
+      await forceRefresh();
 
       setSuccess(`Job status updated to ${newStatus}`);
       setTimeout(() => setSuccess(""), 3000);

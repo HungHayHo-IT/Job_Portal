@@ -143,11 +143,11 @@ const JobsSection = () => {
           ))}
         </div>
 
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-8">
           <div className="text-sm text-gray-600 dark:text-gray-400">
             Showing {displayedJobs.length} of {filteredJobs.length} jobs
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {filters.map((filter) => (
               <button
                 key={filter}

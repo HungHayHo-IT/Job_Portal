@@ -108,9 +108,9 @@ export const JobsDataProvider = ({ children }) => {
     return jobs.filter((job) => job.category === category);
   };
 
-  const forceRefresh = async () => {
+  const forceRefresh = useCallback(async () => {
     await loadJobs(true);
-  };
+  }, [loadJobs]);
 
   const updateJobApplicationsCount = (jobId, increment = true) => {
     setJobs((prevJobs) =>
