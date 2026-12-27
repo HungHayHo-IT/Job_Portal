@@ -42,8 +42,7 @@ public class JobMapper {
                 job.getFeatured(),
                 job.getUrgent(),
                 job.getRemote(),
-                job.getStatus()
-        );
+                job.getStatus());
     }
     public JobApplicationDto mapToJobApplicationDto(JobApplication application) {
         // Map profile if exists
@@ -65,8 +64,7 @@ public class JobMapper {
                     profile.getResumeName(),
                     profile.getResumeType(),
                     profile.getCreatedAt(),
-                    profile.getUpdatedAt()
-            );
+                    profile.getUpdatedAt());
         }
         return new JobApplicationDto(
                 application.getId(),
@@ -79,7 +77,6 @@ public class JobMapper {
                 application.getAppliedAt(),
                 application.getStatus(),
                 application.getCoverLetter(),
-                application.getNotes()
-        );
+                application.getNotes());
     }
 }

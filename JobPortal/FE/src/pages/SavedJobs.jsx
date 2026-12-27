@@ -175,8 +175,8 @@ const SavedJobs = () => {
               No Saved Jobs Yet
             </h3>
             <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-md mx-auto">
-              Save jobs you're interested in to easily find them later. Click
-              the heart icon on any job listing to save it.
+              Save jobs you&apos;re interested in to easily find them later.
+              Click the heart icon on any job listing to save it.
             </p>
             <Link
               to="/jobs"
@@ -282,8 +282,8 @@ const SavedJobs = () => {
                                 job.workType === "Remote"
                                   ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
                                   : job.workType === "Hybrid"
-                                  ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-                                  : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
+                                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+                                    : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
                               }`}
                             >
                               {job.workType}

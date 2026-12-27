@@ -17,8 +17,6 @@ import com.example.BE.repository.RoleRepository;
 import com.example.BE.security.util.JwtUtil;
 import com.example.BE.user.controller.UserController;
 import com.example.BE.user.service.IUserService;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -28,13 +26,12 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,7 +57,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import(JobPortalSecurityConfig.class)
 @TestPropertySource(properties = {
-        "JWT_SECRET=test-jwt-secret-key-at-least-32-bytes-long-for-hs256",
         "app.cors.allowed-origins=http://localhost:5173",
         "app.cors.allowed-methods=*",
         "app.cors.allowed-headers=*",
@@ -69,8 +65,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class SecurityAuthorizationTest {
 
-    private static final String TEST_SECRET = "test-jwt-secret-key-at-least-32-bytes-long-for-hs256";
-    private static final long ONE_HOUR_MS = 3_600_000L;
+    @DynamicPropertySource
+    static void registerJwtSecret(DynamicPropertyRegistry registry) {
+        registry.add("JWT_SECRET", TestJwtHelper::testSigningKey);
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -101,19 +99,11 @@ class SecurityAuthorizationTest {
 
     // Ký JWT HS256 thật giống production để đi qua đúng logic xác thực trong JwtTokenValidatorFilter.
     private String createToken(String email, String role, long offsetMillis) {
-        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
-        Date now = new Date();
-        return Jwts.builder()
-                .claim("email", email)
-                .claim("roles", role)
-                .issuedAt(now)
-                .expiration(new Date(now.getTime() + offsetMillis))
-                .signWith(key)
-                .compact();
+        return TestJwtHelper.createToken(email, role, offsetMillis);
     }
 
     private String bearer(String email, String role) {
-        return "Bearer " + createToken(email, role, ONE_HOUR_MS);
+        return TestJwtHelper.createBearerToken(email, role);
     }
 
     private ProfileDto emptyProfile() {
@@ -173,15 +163,15 @@ class SecurityAuthorizationTest {
         user.setName("John Doe");
         user.setEmail("john@gmail.com");
         user.setRole(role);
-        UsernamePasswordAuthenticationToken authenticated =
-                new UsernamePasswordAuthenticationToken(user, null, List.of());
+        UsernamePasswordAuthenticationToken authenticated = new UsernamePasswordAuthenticationToken(user, null,
+                List.of());
         when(authenticationProvider.supports(UsernamePasswordAuthenticationToken.class)).thenReturn(true);
         when(authenticationProvider.authenticate(any())).thenReturn(authenticated);
         when(jwtUtil.generateJwtToken(authenticated)).thenReturn("signed-jwt-token");
 
         mockMvc.perform(post("/api/v1/auth/login/public")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"john@gmail.com\",\"password\":\"secret\"}"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"john@gmail.com\",\"password\":\"secret\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("OK"))
                 .andExpect(jsonPath("$.userDto.email").value("john@gmail.com"))
@@ -199,8 +189,8 @@ class SecurityAuthorizationTest {
         mockMvc.perform(patch("/api/v1/users/1/role/employer/admin"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(patch("/api/v1/jobs/1/status/employer")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"CLOSED\"}"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CLOSED\"}"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/users/profile/jobseeker"))
                 .andExpect(status().isUnauthorized());
@@ -210,7 +200,7 @@ class SecurityAuthorizationTest {
     @Test
     void shortNonBearerHeaderReturnsClean401Json() throws Exception {
         mockMvc.perform(get("/api/v1/companies/admin")
-                        .header("Authorization", "abc"))
+                .header("Authorization", "abc"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -218,7 +208,7 @@ class SecurityAuthorizationTest {
     @Test
     void basicAuthHeaderReturnsClean401Json() throws Exception {
         mockMvc.perform(get("/api/v1/companies/admin")
-                        .header("Authorization", "Basic dXNlcjpwYXNz"))
+                .header("Authorization", "Basic dXNlcjpwYXNz"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -226,7 +216,7 @@ class SecurityAuthorizationTest {
     @Test
     void blankBearerTokenReturnsClean401Json() throws Exception {
         mockMvc.perform(get("/api/v1/companies/admin")
-                        .header("Authorization", "Bearer "))
+                .header("Authorization", "Bearer "))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -234,7 +224,7 @@ class SecurityAuthorizationTest {
     @Test
     void malformedBearerTokenReturnsClean401Json() throws Exception {
         mockMvc.perform(get("/api/v1/companies/admin")
-                        .header("Authorization", "Bearer not.a.valid.jwt"))
+                .header("Authorization", "Bearer not.a.valid.jwt"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -244,7 +234,7 @@ class SecurityAuthorizationTest {
         String expired = "Bearer " + createToken("user@example.com", "ROLE_ADMIN", -60_000L);
 
         mockMvc.perform(get("/api/v1/companies/admin")
-                        .header("Authorization", expired))
+                .header("Authorization", expired))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -273,17 +263,17 @@ class SecurityAuthorizationTest {
         mockMvc.perform(get("/api/v1/companies/admin").header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(put("/api/v1/companies/1/admin")
-                        .header("Authorization", auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/companies/1/admin").header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/v1/contacts/1/status/admin").header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/users/search/admin")
-                        .param("email", "victim@example.com")
-                        .header("Authorization", auth))
+                .param("email", "victim@example.com")
+                .header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/v1/users/1/role/employer/admin").header("Authorization", auth))
                 .andExpect(status().isForbidden());
@@ -292,16 +282,16 @@ class SecurityAuthorizationTest {
         mockMvc.perform(get("/api/v1/jobs/employer").header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/v1/jobs/1/status/employer")
-                        .header("Authorization", auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"CLOSED\"}"))
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CLOSED\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/jobs/applications/1/employer").header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/v1/jobs/applications/employer")
-                        .header("Authorization", auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -315,9 +305,9 @@ class SecurityAuthorizationTest {
         mockMvc.perform(get("/api/v1/jobs/employer").header("Authorization", auth))
                 .andExpect(status().isOk());
         mockMvc.perform(patch("/api/v1/jobs/1/status/employer")
-                        .header("Authorization", auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"CLOSED\"}"))
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CLOSED\"}"))
                 .andExpect(status().isOk());
     }
 
@@ -326,8 +316,8 @@ class SecurityAuthorizationTest {
         String auth = bearer("employer@example.com", "ROLE_EMPLOYER");
 
         mockMvc.perform(get("/api/v1/users/search/admin")
-                        .param("email", "a@b.com")
-                        .header("Authorization", auth))
+                .param("email", "a@b.com")
+                .header("Authorization", auth))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/v1/users/1/role/employer/admin").header("Authorization", auth))
                 .andExpect(status().isForbidden());
@@ -351,9 +341,9 @@ class SecurityAuthorizationTest {
                 .andExpect(jsonPath("$.detail").exists())
                 .andExpect(jsonPath("$.message").exists());
         mockMvc.perform(patch("/api/v1/jobs/applications/employer")
-                        .header("Authorization", auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"applicationId\":200,\"status\":\"REJECTED\",\"notes\":\"x\"}"))
+                .header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicationId\":200,\"status\":\"REJECTED\",\"notes\":\"x\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.detail").exists())
@@ -373,8 +363,8 @@ class SecurityAuthorizationTest {
         mockMvc.perform(get("/api/v1/companies/admin").header("Authorization", auth))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/users/search/admin")
-                        .param("email", "test@example.com")
-                        .header("Authorization", auth))
+                .param("email", "test@example.com")
+                .header("Authorization", auth))
                 .andExpect(status().isOk());
         mockMvc.perform(patch("/api/v1/users/1/role/employer/admin").header("Authorization", auth))
                 .andExpect(status().isOk());

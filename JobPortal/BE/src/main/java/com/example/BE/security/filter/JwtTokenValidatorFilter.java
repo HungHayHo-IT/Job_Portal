@@ -84,8 +84,7 @@ public class JwtTokenValidatorFilter extends OncePerRequestFilter {
                 Authentication authentication = new UsernamePasswordAuthenticationToken(
                         username,
                         null,
-                        AuthorityUtils.commaSeparatedStringToAuthorityList(roles)
-                );
+                        AuthorityUtils.commaSeparatedStringToAuthorityList(roles));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (ExpiredJwtException exception) {
                 // Filter này chạy trước ExceptionTranslationFilter nên tự ghi 401 JSON thay vì ném lỗi (sẽ thành 500).

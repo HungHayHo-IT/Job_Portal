@@ -48,7 +48,8 @@ export const CompaniesProvider = ({ children }) => {
     // Check cache validity
     const now = Date.now();
     const cacheValid =
-      lastFetchTimeRef.current && now - lastFetchTimeRef.current < CACHE_DURATION;
+      lastFetchTimeRef.current &&
+      now - lastFetchTimeRef.current < CACHE_DURATION;
 
     if (!force && cacheValid) {
       return;
@@ -109,9 +110,9 @@ export const CompaniesProvider = ({ children }) => {
     return companies.find((c) => c.id === id) || null;
   };
 
-  const forceRefresh = async () => {
+  const forceRefresh = useCallback(async () => {
     await loadCompanies(true);
-  };
+  }, [loadCompanies]);
 
   const getCacheAge = () => {
     if (!lastFetchTime) return null;

@@ -34,10 +34,8 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final String INTERNAL_ERROR_MESSAGE =
-            "An unexpected error occurred. Please try again later.";
-    private static final String MALFORMED_REQUEST_MESSAGE =
-            "Malformed request payload or invalid parameter";
+    private static final String INTERNAL_ERROR_MESSAGE = "An unexpected error occurred. Please try again later.";
+    private static final String MALFORMED_REQUEST_MESSAGE = "Malformed request payload or invalid parameter";
 
     @ExceptionHandler({ResourceNotFoundException.class, EntityNotFoundException.class})
     public ResponseEntity<ProblemDetail> handleNotFound(

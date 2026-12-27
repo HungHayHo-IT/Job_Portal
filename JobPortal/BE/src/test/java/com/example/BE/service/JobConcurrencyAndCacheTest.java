@@ -17,6 +17,7 @@ import com.example.BE.repository.JobRepository;
 import com.example.BE.repository.RoleRepository;
 import com.example.BE.user.service.IUserService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // Integration test cho Task 6 chạy với MySQL thật + Flyway + Caffeine.
 // Cố ý không gắn @Transactional ở class để mỗi thread công nhân mở và commit transaction độc lập như môi trường thật.
 @SpringBootTest
+@Tag("integration")
 class JobConcurrencyAndCacheTest {
 
     private static final String EMPLOYER_EMAIL = "sanjana@gmail.com";
@@ -87,10 +89,17 @@ class JobConcurrencyAndCacheTest {
 
     private final List<Long> createdJobIds = Collections.synchronizedList(new ArrayList<>());
     private final List<Long> createdUserIds = Collections.synchronizedList(new ArrayList<>());
+    private final List<Long> createdApplicationIds = Collections.synchronizedList(new ArrayList<>());
 
     // Dọn toàn bộ dữ liệu test và xóa cache sau mỗi test để không làm bẩn dữ liệu seed của jobportaldb.
     @AfterEach
     void cleanup() {
+        for (Long appId : createdApplicationIds) {
+            jdbcTemplate.update("DELETE FROM outbox_events WHERE aggregate_id = ?", appId);
+            jdbcTemplate.update("DELETE FROM application_status_history WHERE application_id = ?", appId);
+        }
+        createdApplicationIds.clear();
+
         for (Long jobId : createdJobIds) {
             jdbcTemplate.update("DELETE FROM job_applications WHERE job_id = ?", jobId);
             jdbcTemplate.update("DELETE FROM jobs WHERE id = ?", jobId);
@@ -121,8 +130,10 @@ class JobConcurrencyAndCacheTest {
         });
 
         assertIndexColumns(indexColumnsBySeq, "idx_jobs_status_posted_date", List.of("status", "posted_date"));
-        assertIndexColumns(indexColumnsBySeq, "idx_jobs_status_category_experience", List.of("status", "category", "experience_level"));
-        assertIndexColumns(indexColumnsBySeq, "idx_jobs_status_work_type_remote", List.of("status", "work_type", "remote"));
+        assertIndexColumns(indexColumnsBySeq, "idx_jobs_status_category_experience",
+                List.of("status", "category", "experience_level"));
+        assertIndexColumns(indexColumnsBySeq, "idx_jobs_status_work_type_remote",
+                List.of("status", "work_type", "remote"));
         assertIndexColumns(indexColumnsBySeq, "idx_jobs_status_salary", List.of("status", "salary_min", "salary_max"));
     }
 
@@ -163,6 +174,7 @@ class JobConcurrencyAndCacheTest {
         });
         assertEquals(threads, applyResults.size());
         for (JobApplicationDto dto : applyResults) {
+            createdApplicationIds.add(dto.id());
             assertNotNull(dto.job());
             assertNotNull(dto.job().companyName());
             assertNotNull(dto.job().applicationsCount());
@@ -220,8 +232,7 @@ class JobConcurrencyAndCacheTest {
                 false,
                 false,
                 true,
-                "DRAFT"
-        );
+                "DRAFT");
 
         JobDto created = jobService.createJob(payload, EMPLOYER_EMAIL);
         assertNotNull(created.id());
@@ -323,8 +334,8 @@ class JobConcurrencyAndCacheTest {
     }
 
     private void assertIndexColumns(Map<String, Map<Integer, String>> indexColumnsBySeq,
-                                    String indexName,
-                                    List<String> expectedColumns) {
+            String indexName,
+            List<String> expectedColumns) {
         Map<Integer, String> columnsBySeq = indexColumnsBySeq.get(indexName);
         assertNotNull(columnsBySeq, "Missing index: " + indexName);
         assertEquals(expectedColumns, new ArrayList<>(columnsBySeq.values()));

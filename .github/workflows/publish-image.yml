@@ -46,6 +46,28 @@ jobs:
             type=sha,prefix=sha-
             type=semver,pattern=v{{version}}
 
+      - name: Build backend image for security scan
+        uses: docker/build-push-action@v7
+        with:
+          context: JobPortal/BE
+          file: JobPortal/BE/Dockerfile
+          load: true
+          push: false
+          tags: jobportal-backend:scan
+          cache-from: type=gha,scope=jobportal-backend
+
+      - name: Scan backend image for CRITICAL vulnerabilities (Trivy)
+        # shortcut: continue-on-error=true vi Spring Boot 3.2.4 co CVE CRITICAL transitive (vd Tomcat); bo continue-on-error sau khi nang cap Spring Boot.
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: jobportal-backend:scan
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
       - name: Build and push backend image
         uses: docker/build-push-action@v7
         with:
@@ -56,6 +78,41 @@ jobs:
           labels: ${{ steps.backend-meta.outputs.labels }}
           cache-from: type=gha,scope=jobportal-backend
           cache-to: type=gha,mode=max,scope=jobportal-backend
+
+      - name: Trigger Render Deploy Hook
+        id: render-deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL not configured; skipping Render deploy hook."
+            echo "triggered=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+          echo "triggered=true" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test Render /actuator/health
+        if: steps.render-deploy.outputs.triggered == 'true'
+        env:
+          RENDER_SERVICE_URL: ${{ vars.RENDER_SERVICE_URL }}
+        run: |
+          if [ -z "$RENDER_SERVICE_URL" ]; then
+            echo "RENDER_SERVICE_URL not configured; skipping smoke test."
+            exit 0
+          fi
+          HEALTH_URL="${RENDER_SERVICE_URL%/}/actuator/health"
+          sleep 20
+          for i in $(seq 1 24); do
+            if curl -fsS --max-time 10 "$HEALTH_URL" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"'; then
+              echo "Health check passed on attempt ${i}."
+              exit 0
+            fi
+            echo "Attempt ${i}/24 failed; retrying in 10s..."
+            sleep 10
+          done
+          echo "Health check failed after 24 attempts."
+          exit 1
 
   publish-frontend:
     name: Publish frontend image
@@ -85,6 +142,30 @@ jobs:
             type=ref,event=branch
             type=sha,prefix=sha-
             type=semver,pattern=v{{version}}
+
+      - name: Build frontend image for security scan
+        uses: docker/build-push-action@v7
+        with:
+          context: JobPortal/FE
+          file: JobPortal/FE/Dockerfile
+          load: true
+          push: false
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          tags: jobportal-frontend:scan
+          cache-from: type=gha,scope=jobportal-frontend
+
+      - name: Scan frontend image for CRITICAL vulnerabilities (Trivy)
+        # shortcut: continue-on-error=true de bao cao CRITICAL ma chua chan push cho den khi audit base image alpine/nginx.
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: jobportal-frontend:scan
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
 
       - name: Build and push frontend image
         uses: docker/build-push-action@v7

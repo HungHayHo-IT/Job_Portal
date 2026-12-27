@@ -12,14 +12,14 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface ContactRepository extends JpaRepository<Contact,Long> {
+public interface ContactRepository extends JpaRepository<Contact, Long> {
     List<Contact> findContactsByStatus(String status);
 
     List<Contact> findContactsByStatus(String status, Sort sort);
 
     Page<Contact> findContactsByStatus(String status, Pageable pageable);
 
-    @Modifying(flushAutomatically = true,clearAutomatically = true)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     int updateStatusById(@Param("status") String status, @Param("id") Long id,
-                         @Param("updatedBy") String updatedBy);
+            @Param("updatedBy") String updatedBy);
 }

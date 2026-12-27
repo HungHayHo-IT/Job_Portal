@@ -105,7 +105,7 @@ const CompanyDetail = () => {
             Company Not Found
           </h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            The company you're looking for doesn't exist.
+            The company you&apos;re looking for doesn&apos;t exist.
           </p>
           <Link
             to="/companies"
@@ -298,7 +298,7 @@ const CompanyDetail = () => {
                         foster a culture of innovation, collaboration, and
                         growth. Our team is passionate about pushing boundaries
                         and creating solutions that make a real difference in
-                        people's lives.
+                        people&apos;s lives.
                       </p>
                     )}
                   </div>
@@ -413,8 +413,8 @@ const CompanyDetail = () => {
                                   job.workType === "Remote"
                                     ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
                                     : job.workType === "Hybrid"
-                                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-                                    : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
+                                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+                                      : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
                                 }`}
                               >
                                 {job.workType}

@@ -790,8 +790,8 @@ export const generateCompanies = (jobsData = []) => {
         company.size === "Large"
           ? getRandomNumber(1000, 50000)
           : company.size === "Medium"
-          ? getRandomNumber(100, 999)
-          : getRandomNumber(10, 99),
+            ? getRandomNumber(100, 999)
+            : getRandomNumber(10, 99),
       jobsCount: companyJobs.length,
       benefits: getRandomItems(benefits, getRandomNumber(6, 15)),
       culture: [

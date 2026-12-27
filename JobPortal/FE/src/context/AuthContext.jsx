@@ -112,6 +112,65 @@ const DUMMY_USERS = {
   ],
 };
 
+const hasRequiredProfileFields = (profileData) =>
+  Boolean(
+    profileData &&
+    profileData.jobTitle &&
+    profileData.location &&
+    profileData.experienceLevel &&
+    profileData.professionalBio &&
+    profileData.profilePictureName &&
+    profileData.resumeName
+  );
+
+const resolveAuthError = (error, fallbackLabel, allowFieldErrors = false) => {
+  if (error.response) {
+    const errorData = error.response.data;
+    console.error("[Auth] Server error:", {
+      status: error.response.status,
+      data: errorData,
+    });
+    if (
+      allowFieldErrors &&
+      errorData &&
+      typeof errorData === "object" &&
+      !errorData.message
+    ) {
+      return { success: false, fieldErrors: errorData };
+    }
+    const rawMsg =
+      errorData?.message ||
+      errorData?.error ||
+      (allowFieldErrors && typeof errorData === "string" ? errorData : null) ||
+      `${fallbackLabel} (${error.response.status})`;
+    return { success: false, error: rawMsg };
+  }
+  if (error.request) {
+    console.error("[Auth] No response from server");
+    return {
+      success: false,
+      error:
+        "Cannot connect to server. If the demo server is waking up, please wait a moment and try again.",
+    };
+  }
+  console.error("[Auth] Unexpected error:", error.message);
+  return {
+    success: false,
+    error: "An unexpected error occurred: " + error.message,
+  };
+};
+
+const fetchJobSeekerCompleteness = async () => {
+  try {
+    const { getProfile } = await import("../services/profileService");
+    const profileData = await getProfile();
+    return hasRequiredProfileFields(profileData);
+  } catch (error) {
+    console.error("[Auth] Error checking profile completeness:", error);
+    return false;
+  }
+};
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -154,107 +213,55 @@ export const AuthProvider = ({ children }) => {
     setIsLoading(false);
   }, []);
 
-  // Save user to localStorage whenever user changes
+  // Chờ đọc xong phiên đăng nhập ban đầu mới đồng bộ localStorage để tránh xóa authToken khi reload trang bảo vệ.
   useEffect(() => {
+    if (isLoading) {
+      return;
+    }
     if (user) {
       localStorage.setItem("jobPortalUser", JSON.stringify(user));
     } else {
       localStorage.removeItem("jobPortalUser");
       localStorage.removeItem("authToken");
     }
-  }, [user]);
+  }, [user, isLoading]);
 
   const login = async (email, password) => {
     setIsLoading(true);
 
     try {
-      // Call backend authentication API
       const response = await httpClient.post(API_ENDPOINTS.LOGIN, {
         username: email,
         password: password,
       });
 
-      // Kiểm tra chính xác biến 'jwt' trả về từ Backend
-      if (response.data && response.data.jwt) {
-        const { jwt: jwtToken, userDto: userData } = response.data;
-
-        // Store JWT token in localStorage
-        localStorage.setItem("authToken", jwtToken);
-
-        // Create user object with role from backend
-        const userWithRole = {
-          ...userData,
-          phone: userData.mobileNumber, // Map mobileNumber to phone for frontend consistency
-          role: userData.role, // ROLE_JOB_SEEKER, ROLE_EMPLOYER, ROLE_ADMIN
-          profileComplete: userData.role !== "ROLE_JOB_SEEKER", // Mặc định true cho Admin/Employer
-        };
-
-        // For job seekers, check if profile is complete
-        if (userData.role === "ROLE_JOB_SEEKER") {
-          try {
-            const { getProfile } = await import("../services/profileService");
-            const profileData = await getProfile();
-
-            // Check if profile has all required fields
-            const isComplete = !!(
-              profileData &&
-              profileData.jobTitle &&
-              profileData.location &&
-              profileData.experienceLevel &&
-              profileData.professionalBio &&
-              profileData.profilePictureName &&
-              profileData.resumeName
-            );
-            userWithRole.profileComplete = isComplete;
-          } catch (error) {
-            console.error("[Auth] Error checking profile completeness:", error);
-          }
-        }
-
-        setUser(userWithRole);
-        setIsLoading(false);
-        return { success: true, user: userWithRole };
-      } else {
+      if (!response.data?.jwt) {
         console.error("[Auth] Invalid response - missing jwt");
         setIsLoading(false);
         return { success: false, error: "Invalid response from server" };
       }
+
+      const { jwt: jwtToken, userDto: userData } = response.data;
+      localStorage.setItem("authToken", jwtToken);
+
+      const userWithRole = {
+        ...userData,
+        phone: userData.mobileNumber,
+        role: userData.role,
+        profileComplete: userData.role !== "ROLE_JOB_SEEKER",
+      };
+
+      if (userData.role === "ROLE_JOB_SEEKER") {
+        userWithRole.profileComplete = await fetchJobSeekerCompleteness();
+      }
+
+      setUser(userWithRole);
+      setIsLoading(false);
+      return { success: true, user: userWithRole };
     } catch (error) {
       setIsLoading(false);
       console.error("[Auth] Login error:", error);
-
-      if (error.response) {
-        // Server responded with error
-        const errorMessage =
-          error.response.data?.message ||
-          error.response.data?.error ||
-          `Authentication failed (${error.response.status})`;
-
-        console.error("[Auth] Server error:", {
-          status: error.response.status,
-          data: error.response.data,
-        });
-
-        return {
-          success: false,
-          error: errorMessage,
-        };
-      } else if (error.request) {
-        // Request was made but no response received
-        console.error("[Auth] No response from server");
-        return {
-          success: false,
-          error:
-            "Cannot connect to server. Please check if backend is running on http://localhost:8080",
-        };
-      } else {
-        // Something else happened
-        console.error("[Auth] Unexpected error:", error.message);
-        return {
-          success: false,
-          error: "An unexpected error occurred: " + error.message,
-        };
-      }
+      return resolveAuthError(error, "Authentication failed", false);
     }
   };
 
@@ -270,7 +277,6 @@ export const AuthProvider = ({ children }) => {
       });
 
       setIsLoading(false);
-
       const successMessage =
         typeof response.data === "string"
           ? response.data
@@ -285,46 +291,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       setIsLoading(false);
       console.error("[Auth] Registration error:", error);
-
-      if (error.response) {
-        console.error("[Auth] Server error:", {
-          status: error.response.status,
-          data: error.response.data,
-        });
-
-        const errorData = error.response.data;
-
-        if (errorData && typeof errorData === "object" && !errorData.message) {
-          return {
-            success: false,
-            fieldErrors: errorData,
-          };
-        }
-
-        const errorMessage =
-          errorData?.message ||
-          errorData?.error ||
-          (typeof errorData === "string" ? errorData : null) ||
-          `Registration failed (${error.response.status})`;
-
-        return {
-          success: false,
-          error: errorMessage,
-        };
-      } else if (error.request) {
-        console.error("[Auth] No response from server");
-        return {
-          success: false,
-          error:
-            "Cannot connect to server. Please check if backend is running on http://localhost:8080",
-        };
-      } else {
-        console.error("[Auth] Unexpected error:", error.message);
-        return {
-          success: false,
-          error: "An unexpected error occurred: " + error.message,
-        };
-      }
+      return resolveAuthError(error, "Registration failed", true);
     }
   };
 

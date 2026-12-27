@@ -1,13 +1,11 @@
 package com.example.BE.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,33 +14,27 @@ import java.util.List;
 @Getter
 @Setter
 @NamedQueries({
-        @NamedQuery(name = "Company.fetchCompaniesWithJobsByStatus", query =
-                "SELECT DISTINCT c FROM Company c JOIN FETCH c.jobs j WHERE j.status = :status"),
-        @NamedQuery(
-                name = "Company.updateCompanyDetails",
-                query = """
-                                                UPDATE Company c SET
-                                                                            c.name = :name,
-                                                                            c.logo = :logo,
-                                                                            c.industry = :industry,
-                                                                            c.size = :size,
-                                                                            c.rating = :rating,
-                                                                            c.locations = :locations,
-                                                                            c.founded = :founded,
-                                                                            c.description = :description,
-                                                                            c.employees = :employees,
-                                                                            c.website = :website
-                                                                        WHERE c.id = :id
-                        
-                        """
-        )
+        @NamedQuery(name = "Company.fetchCompaniesWithJobsByStatus", query = "SELECT DISTINCT c FROM Company c JOIN FETCH c.jobs j WHERE j.status = :status"),
+        @NamedQuery(name = "Company.updateCompanyDetails", query = """
+                                        UPDATE Company c SET
+                                                                    c.name = :name,
+                                                                    c.logo = :logo,
+                                                                    c.industry = :industry,
+                                                                    c.size = :size,
+                                                                    c.rating = :rating,
+                                                                    c.locations = :locations,
+                                                                    c.founded = :founded,
+                                                                    c.description = :description,
+                                                                    c.employees = :employees,
+                                                                    c.website = :website
+                                                                WHERE c.id = :id
+
+                """)
 })
 @NamedNativeQueries({
-        @NamedNativeQuery(name = "Company.fetchCompaniesWithJobsByStatusNative",
-                query = "SELECT DISTINCT c.* FROM companies c JOIN jobs j ON c.id = j.company_id WHERE j.status = ?",
-                resultClass = Company.class)
+        @NamedNativeQuery(name = "Company.fetchCompaniesWithJobsByStatusNative", query = "SELECT DISTINCT c.* FROM companies c JOIN jobs j ON c.id = j.company_id WHERE j.status = ?", resultClass = Company.class)
 })
-public class Company extends BaseEntity implements Serializable  {
+public class Company extends BaseEntity implements Serializable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,7 +72,7 @@ public class Company extends BaseEntity implements Serializable  {
     @Column(name = "WEBSITE", length = 500)
     private String website;
 
-    @OneToMany(mappedBy = "company",cascade = CascadeType.ALL ,orphanRemoval = true)
+    @OneToMany(mappedBy = "company", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Job> jobs = new ArrayList<>();
 
 }

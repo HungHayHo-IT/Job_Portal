@@ -41,6 +41,9 @@ export const API_ENDPOINTS = {
   ADMIN_CONTACTS_PAGE: "/contacts/page/admin",
   UPDATE_CONTACT_STATUS: (id) => `/contacts/${id}/status/admin`,
 
+  // System endpoints
+  SYSTEM_STATUS: "/system/status/public",
+
   // Admin User Management endpoints
   SEARCH_USER_BY_EMAIL: "/users/search/admin",
   ELEVATE_TO_EMPLOYER: (userId) => `/users/${userId}/role/employer/admin`,
@@ -68,6 +71,10 @@ export const API_ENDPOINTS = {
   APPLICATIONS_BY_JOB: (jobId) => `/jobs/applications/${jobId}/employer`,
   COMPANY_APPLICATIONS: "/job-applications/company-applications",
   UPDATE_APPLICATION: "/jobs/applications/employer",
+  JOB_SEEKER_APPLICATION_TIMELINE: (applicationId) =>
+    `/users/job-applications/${applicationId}/timeline/jobseeker`,
+  EMPLOYER_APPLICATION_TIMELINE: (applicationId) =>
+    `/jobs/applications/${applicationId}/timeline/employer`,
 };
 
 // HTTP Headers
@@ -76,7 +83,8 @@ export const API_HEADERS = {
 };
 
 // Request timeout (in milliseconds)
-export const API_TIMEOUT = 30000;
+// Đủ dài cho lần đánh thức cold-start 30-60s của Render Free.
+export const API_TIMEOUT = 65000;
 
 export default {
   API_BASE_URL,

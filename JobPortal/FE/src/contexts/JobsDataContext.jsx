@@ -48,7 +48,8 @@ export const JobsDataProvider = ({ children }) => {
     // Check cache validity
     const now = Date.now();
     const cacheValid =
-      lastFetchTimeRef.current && now - lastFetchTimeRef.current < CACHE_DURATION;
+      lastFetchTimeRef.current &&
+      now - lastFetchTimeRef.current < CACHE_DURATION;
 
     if (!force && cacheValid) {
       return;
@@ -107,9 +108,9 @@ export const JobsDataProvider = ({ children }) => {
     return jobs.filter((job) => job.category === category);
   };
 
-  const forceRefresh = async () => {
+  const forceRefresh = useCallback(async () => {
     await loadJobs(true);
-  };
+  }, [loadJobs]);
 
   const updateJobApplicationsCount = (jobId, increment = true) => {
     setJobs((prevJobs) =>

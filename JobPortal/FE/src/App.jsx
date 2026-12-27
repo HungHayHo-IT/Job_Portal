@@ -21,6 +21,7 @@ import MyJobs from "./pages/MyJobs";
 import JobApplicants from "./pages/JobApplicants";
 import Profile from "./pages/Profile";
 import Contact from "./pages/Contact";
+import SystemStatus from "./pages/SystemStatus";
 import Dashboard from "./pages/admin/Dashboard";
 import CompanyManagement from "./pages/admin/CompanyManagement";
 import EmployerManagement from "./pages/admin/EmployerManagement";
@@ -36,109 +37,110 @@ function App() {
               <Router>
                 <ScrollToTop />
                 <Routes>
-                <Route path="/" element={<Layout />}>
-                  <Route index element={<Home />} />
-                  <Route path="jobs" element={<Jobs />} />
-                  <Route path="jobs/:id" element={<JobDetail />} />
-                  <Route path="companies" element={<Companies />} />
-                  <Route path="companies/:id" element={<CompanyDetail />} />
+                  <Route path="/" element={<Layout />}>
+                    <Route index element={<Home />} />
+                    <Route path="jobs" element={<Jobs />} />
+                    <Route path="jobs/:id" element={<JobDetail />} />
+                    <Route path="companies" element={<Companies />} />
+                    <Route path="companies/:id" element={<CompanyDetail />} />
 
-                  {/* Job Seeker Routes */}
-                  <Route
-                    path="profile"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_JOB_SEEKER']}>
-                        <Profile />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="applied-jobs"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_JOB_SEEKER']}>
-                        <AppliedJobs />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="saved-jobs"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_JOB_SEEKER']}>
-                        <SavedJobs />
-                      </ProtectedRoute>
-                    }
-                  />
+                    {/* Job Seeker Routes */}
+                    <Route
+                      path="profile"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_JOB_SEEKER"]}>
+                          <Profile />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="applied-jobs"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_JOB_SEEKER"]}>
+                          <AppliedJobs />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="saved-jobs"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_JOB_SEEKER"]}>
+                          <SavedJobs />
+                        </ProtectedRoute>
+                      }
+                    />
 
-                  {/* Employer Routes */}
-                  <Route
-                    path="post-job"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_EMPLOYER']}>
-                        <PostJob />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="employer/jobs"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_EMPLOYER']}>
-                        <MyJobs />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="job-applicants/:jobId"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_EMPLOYER']}>
-                        <JobApplicants />
-                      </ProtectedRoute>
-                    }
-                  />
+                    {/* Employer Routes */}
+                    <Route
+                      path="post-job"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_EMPLOYER"]}>
+                          <PostJob />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="employer/jobs"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_EMPLOYER"]}>
+                          <MyJobs />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="job-applicants/:jobId"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_EMPLOYER"]}>
+                          <JobApplicants />
+                        </ProtectedRoute>
+                      }
+                    />
 
-                  {/* Admin Routes */}
-                  <Route
-                    path="admin"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_ADMIN']}>
-                        <Dashboard />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/companies"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_ADMIN']}>
-                        <CompanyManagement />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/employers"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_ADMIN']}>
-                        <EmployerManagement />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/contact-messages"
-                    element={
-                      <ProtectedRoute allowedRoles={['ROLE_ADMIN']}>
-                        <ContactMessages />
-                      </ProtectedRoute>
-                    }
-                  />
+                    {/* Admin Routes */}
+                    <Route
+                      path="admin"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_ADMIN"]}>
+                          <Dashboard />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/companies"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_ADMIN"]}>
+                          <CompanyManagement />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/employers"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_ADMIN"]}>
+                          <EmployerManagement />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/contact-messages"
+                      element={
+                        <ProtectedRoute allowedRoles={["ROLE_ADMIN"]}>
+                          <ContactMessages />
+                        </ProtectedRoute>
+                      }
+                    />
 
-                  {/* Auth Routes */}
-                  <Route path="login" element={<Login />} />
-                  <Route path="register" element={<Register />} />
+                    {/* Auth Routes */}
+                    <Route path="login" element={<Login />} />
+                    <Route path="register" element={<Register />} />
 
-                  {/* Contact Route */}
-                  <Route path="contact" element={<Contact />} />
-                </Route>
-              </Routes>
-            </Router>
-          </ThemeProvider>
+                    {/* Contact & System Status Routes */}
+                    <Route path="contact" element={<Contact />} />
+                    <Route path="system-status" element={<SystemStatus />} />
+                  </Route>
+                </Routes>
+              </Router>
+            </ThemeProvider>
           </CompaniesProvider>
         </JobProvider>
       </JobsDataProvider>

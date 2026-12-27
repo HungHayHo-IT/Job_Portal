@@ -41,40 +41,40 @@ public class CaffeineCacheConfig {
     @Bean
     public CacheManager caffeineCacheManager() {
 
+        // Bật recordStats() để đo hit rate cho endpoint /api/v1/system/status/public.
         CaffeineCache jobsCache = new CaffeineCache(
                 "jobs",
                 Caffeine.newBuilder()
                         .expireAfterWrite(jobsCacheTtlMinutes, TimeUnit.MINUTES)
                         .maximumSize(jobsCacheMaxSize)
-                        .build()
-        );
+                        .recordStats()
+                        .build());
 
         CaffeineCache companiesCache = new CaffeineCache(
                 "companies",
                 Caffeine.newBuilder()
                         .expireAfterWrite(companiesCacheTtlMinutes, TimeUnit.MINUTES)
                         .maximumSize(companiesCacheMaxSize)
-                        .build()
-        );
+                        .recordStats()
+                        .build());
 
         CaffeineCache publicCompaniesCache = new CaffeineCache(
                 "public-companies",
                 Caffeine.newBuilder()
                         .expireAfterWrite(
                                 publicCompaniesCacheTtlMinutes,
-                                TimeUnit.MINUTES
-                        )
+                                TimeUnit.MINUTES)
                         .maximumSize(publicCompaniesCacheMaxSize)
-                        .build()
-        );
+                        .recordStats()
+                        .build());
 
         CaffeineCache rolesCache = new CaffeineCache(
                 "roles",
                 Caffeine.newBuilder()
                         .expireAfterWrite(rolesCacheTtlDays, TimeUnit.DAYS)
                         .maximumSize(rolesCacheMaxSize)
-                        .build()
-        );
+                        .recordStats()
+                        .build());
 
         SimpleCacheManager manager = new SimpleCacheManager();
 
@@ -82,8 +82,7 @@ public class CaffeineCacheConfig {
                 jobsCache,
                 companiesCache,
                 publicCompaniesCache,
-                rolesCache
-        ));
+                rolesCache));
 
         return manager;
     }

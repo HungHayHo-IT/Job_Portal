@@ -1,7 +1,5 @@
 package com.example.BE.aspects;
 
-
-
 import com.example.BE.dto.RegisterRequestDto;
 import com.example.BE.entity.JobPortalUser;
 import com.example.BE.exception.RegistrationValidationException;
@@ -24,13 +22,12 @@ import java.util.Optional;
 @Slf4j
 public class RegisterValidationAspect {
 
-
     private final JobPortalUserRepository jobPortalUserRepository;
 
     @Before("""
-        execution(* com.example.BE.auth.AuthController
-        .registerUser(..))
-        """)
+            execution(* com.example.BE.auth.AuthController
+            .registerUser(..))
+            """)
     public void validateBeforeRegister(JoinPoint joinPoint) {
         Object[] args = joinPoint.getArgs();
         RegisterRequestDto request = (RegisterRequestDto) args[0];
@@ -39,9 +36,8 @@ public class RegisterValidationAspect {
         // 1️⃣ Compromised password check
 
         // 2️⃣ Existing user check
-        Optional<JobPortalUser> existingUser =
-                jobPortalUserRepository.readUserByEmailOrMobileNumber(
-                        request.email(), request.mobileNumber());
+        Optional<JobPortalUser> existingUser = jobPortalUserRepository.readUserByEmailOrMobileNumber(
+                request.email(), request.mobileNumber());
 
         if (existingUser.isPresent()) {
             JobPortalUser user = existingUser.get();

@@ -11,6 +11,7 @@ import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -40,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Integration test cho API tìm kiếm/phân trang và chi tiết job công khai trên MySQL thật.
 @SpringBootTest
 @AutoConfigureMockMvc
+@Tag("integration")
 @TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 class JobSearchApiTest {
 

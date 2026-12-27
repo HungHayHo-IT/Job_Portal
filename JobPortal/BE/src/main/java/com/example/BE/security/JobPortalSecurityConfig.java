@@ -1,12 +1,16 @@
 package com.example.BE.security;
 
+import com.example.BE.logging.CorrelationIdFilter;
 import com.example.BE.security.filter.JwtTokenValidatorFilter;
+import com.example.BE.security.filter.RateLimitFilter;
 import com.example.BE.security.util.CorsProperties;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -23,6 +27,8 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -52,26 +58,40 @@ public class JobPortalSecurityConfig {
                     requests.anyRequest().authenticated();
                 })
                 // Gắn JWT filter trước bước kiểm tra xác thực mặc định của Spring.
-                .addFilterBefore(new JwtTokenValidatorFilter(PathConfig.publicPath(), environment), BasicAuthenticationFilter.class)
+                .addFilterBefore(new JwtTokenValidatorFilter(PathConfig.publicPath(), environment),
+                        BasicAuthenticationFilter.class)
+                // Chạy sau JwtTokenValidatorFilter để lấy được email user đã xác thực cho route apply/đổi trạng thái, đồng thời vẫn chặn IP ở /api/v1/auth/**.
+                .addFilterAfter(new RateLimitFilter(environment), JwtTokenValidatorFilter.class)
                 .exceptionHandling(exception -> exception
                         // 403: đã đăng nhập nhưng không đủ quyền (sai role).
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.getWriter().write("{\"error\": \"Access Denied\", \"message\": \"You don't have permission to access this resource\"}");
+                            response.getWriter().write(
+                                    "{\"error\": \"Access Denied\", \"message\": \"You don't have permission to access this resource\"}");
                         })
                         // 401: chưa đăng nhập hoặc thiếu thông tin xác thực.
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Authentication is required to access this resource\"}");
-                        })
-                )
+                            response.getWriter().write(
+                                    "{\"error\": \"Unauthorized\", \"message\": \"Authentication is required to access this resource\"}");
+                        }))
                 // Tắt formLogin và httpBasic vì hệ thống chỉ đăng nhập qua /api/v1/auth/login/public + JWT.
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable);
 
         return httpSecurity.build();
+    }
+
+    // Chạy trước Spring Security (-100) để mọi response (kể cả 401/403/429) đều có X-Request-Id và MDC requestId.
+    @Bean
+    public FilterRegistrationBean<CorrelationIdFilter> correlationIdFilterRegistration() {
+        FilterRegistrationBean<CorrelationIdFilter> registration = new FilterRegistrationBean<>(
+                new CorrelationIdFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.addUrlPatterns("/*");
+        return registration;
     }
 
     @Bean
@@ -80,6 +100,10 @@ public class JobPortalSecurityConfig {
         config.setAllowedOrigins(corsProperties.getAllowedOrigins());
         config.setAllowedMethods(corsProperties.getAllowedMethods());
         config.setAllowedHeaders(corsProperties.getAllowedHeaders());
+        config.setExposedHeaders(List.of(
+                CorrelationIdFilter.REQUEST_ID_HEADER,
+                "X-Rate-Limit-Remaining",
+                "Retry-After"));
         config.setAllowCredentials(corsProperties.getAllowCredentials());
         config.setMaxAge(corsProperties.getMaxAge());
 

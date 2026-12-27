@@ -69,5 +69,4 @@ public class Profile extends BaseEntity implements Serializable {
     @Column(name = "resume_type", length = 100)
     private String resumeType;
 
-
 }

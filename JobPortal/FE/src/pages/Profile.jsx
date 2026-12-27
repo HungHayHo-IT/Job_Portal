@@ -7,6 +7,32 @@ import {
   getProfilePictureUrl,
 } from "../services/profileService";
 
+const orEmpty = (value) => value || "";
+
+const buildProfileFormState = (
+  user,
+  profileData = null,
+  profileImage = null
+) => {
+  const safeUser = user || {};
+  const safeProfile = profileData || {};
+  return {
+    name: orEmpty(safeUser.name),
+    email: orEmpty(safeUser.email),
+    phone: orEmpty(safeUser.mobileNumber),
+    title: orEmpty(safeProfile.jobTitle),
+    location: orEmpty(safeProfile.location),
+    bio: orEmpty(safeProfile.professionalBio),
+    experience: orEmpty(safeProfile.experienceLevel),
+    skills: [],
+    portfolio: orEmpty(safeProfile.portfolioWebsite),
+    profileImage,
+    resume: safeProfile.resumeName ? "Uploaded" : null,
+    education: [],
+    workHistory: [],
+  };
+};
+
 const Profile = () => {
   const {
     user,
@@ -47,74 +73,23 @@ const Profile = () => {
       return;
     }
 
-    // Load profile data from backend every time user navigates to profile page
     const loadProfile = async () => {
       try {
         const profileData = await getProfile();
-
-        if (profileData && profileData.id) {
-          // Load profile picture if available
-          let profileImageUrl = null;
-          if (profileData.profilePictureName) {
-            profileImageUrl = await getProfilePictureUrl();
-          }
-
-          const loadedFormData = {
-            name: user?.name || "",
-            email: user?.email || "",
-            phone: user?.mobileNumber || "",
-            title: profileData.jobTitle || "",
-            location: profileData.location || "",
-            bio: profileData.professionalBio || "",
-            experience: profileData.experienceLevel || "",
-            skills: [],
-            portfolio: profileData.portfolioWebsite || "",
-            profileImage: profileImageUrl,
-            resume: profileData.resumeName ? "Uploaded" : null,
-            education: [],
-            workHistory: [],
-          };
-
-          setFormData(loadedFormData);
+        if (profileData?.id) {
+          const profileImageUrl = profileData.profilePictureName
+            ? await getProfilePictureUrl()
+            : null;
+          setFormData(
+            buildProfileFormState(user, profileData, profileImageUrl)
+          );
         } else {
-          // No profile yet, use user basic data
-          const emptyFormData = {
-            name: user?.name || "",
-            email: user?.email || "",
-            phone: user?.mobileNumber || "",
-            title: "",
-            location: "",
-            bio: "",
-            experience: "",
-            skills: [],
-            portfolio: "",
-            profileImage: null,
-            resume: null,
-            education: [],
-            workHistory: [],
-          };
-
-          setFormData(emptyFormData);
+          setFormData(buildProfileFormState(user));
         }
       } catch (error) {
         console.error("Error loading profile:", error);
-        // Initialize with user data if profile load fails
         if (user) {
-          setFormData({
-            name: user.name || "",
-            email: user.email || "",
-            phone: user.mobileNumber || "",
-            title: "",
-            location: "",
-            bio: "",
-            experience: "",
-            skills: [],
-            portfolio: "",
-            profileImage: null,
-            resume: null,
-            education: [],
-            workHistory: [],
-          });
+          setFormData(buildProfileFormState(user));
         }
       }
     };
@@ -441,7 +416,11 @@ const Profile = () => {
                         </div>
                       )}
                     </div>
-                    <label className="absolute bottom-0 right-0 bg-primary-600 text-white rounded-full p-2 cursor-pointer hover:bg-primary-700 transition-colors">
+                    <label
+                      htmlFor="profile-avatar-upload"
+                      aria-label="Upload profile picture"
+                      className="absolute bottom-0 right-0 bg-primary-600 text-white rounded-full p-2 cursor-pointer hover:bg-primary-700 transition-colors"
+                    >
                       <svg
                         className="w-4 h-4"
                         fill="none"
@@ -456,6 +435,7 @@ const Profile = () => {
                         />
                       </svg>
                       <input
+                        id="profile-avatar-upload"
                         type="file"
                         accept="image/*"
                         onChange={(e) => handleFileChange(e, "profileImage")}
@@ -467,10 +447,14 @@ const Profile = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label
+                      htmlFor="profile-name"
+                      className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                    >
                       Full Name *
                     </label>
                     <input
+                      id="profile-name"
                       type="text"
                       name="name"
                       value={formData.name}
@@ -481,10 +465,14 @@ const Profile = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label
+                      htmlFor="profile-email"
+                      className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                    >
                       Email *
                     </label>
                     <input
+                      id="profile-email"
                       type="email"
                       name="email"
                       value={formData.email}
@@ -495,10 +483,14 @@ const Profile = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label
+                      htmlFor="profile-phone"
+                      className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                    >
                       Phone *
                     </label>
                     <input
+                      id="profile-phone"
                       type="tel"
                       name="phone"
                       value={formData.phone}
@@ -509,10 +501,14 @@ const Profile = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label
+                      htmlFor="profile-title"
+                      className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                    >
                       Job Title *
                     </label>
                     <input
+                      id="profile-title"
                       type="text"
                       name="title"
                       value={formData.title}
@@ -524,10 +520,14 @@ const Profile = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label
+                      htmlFor="profile-location"
+                      className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                    >
                       Location *
                     </label>
                     <input
+                      id="profile-location"
                       type="text"
                       name="location"
                       value={formData.location}
@@ -539,10 +539,14 @@ const Profile = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    <label
+                      htmlFor="profile-experience"
+                      className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                    >
                       Experience Level *
                     </label>
                     <select
+                      id="profile-experience"
                       name="experience"
                       value={formData.experience}
                       onChange={handleInputChange}
@@ -563,10 +567,14 @@ const Profile = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label
+                    htmlFor="profile-bio"
+                    className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                  >
                     Professional Bio *
                   </label>
                   <textarea
+                    id="profile-bio"
                     name="bio"
                     value={formData.bio}
                     onChange={handleInputChange}
@@ -578,10 +586,14 @@ const Profile = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label
+                    htmlFor="profile-portfolio"
+                    className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2"
+                  >
                     Portfolio/Website
                   </label>
                   <input
+                    id="profile-portfolio"
                     type="url"
                     name="portfolio"
                     value={formData.portfolio}
@@ -626,9 +638,8 @@ const Profile = () => {
                             type="button"
                             onClick={async () => {
                               try {
-                                const { getResumeUrl } = await import(
-                                  "../services/profileService"
-                                );
+                                const { getResumeUrl } =
+                                  await import("../services/profileService");
                                 const resumeUrl = await getResumeUrl();
                                 if (resumeUrl) {
                                   // Open resume in new tab

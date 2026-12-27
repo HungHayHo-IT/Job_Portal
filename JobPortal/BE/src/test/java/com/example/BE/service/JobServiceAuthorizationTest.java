@@ -12,6 +12,8 @@ import com.example.BE.exception.ApiExceptions.ForbiddenOperationException;
 import com.example.BE.exception.ApiExceptions.ResourceNotFoundException;
 import com.example.BE.job.mapper.JobMapper;
 import com.example.BE.job.service.impl.JobServiceImpl;
+import com.example.BE.outbox.OutboxService;
+import com.example.BE.repository.ApplicationStatusHistoryRepository;
 import com.example.BE.repository.JobApplicationRepository;
 import com.example.BE.repository.JobPortalUserRepository;
 import com.example.BE.repository.JobRepository;
@@ -43,6 +45,12 @@ class JobServiceAuthorizationTest {
 
     @Mock
     private JobApplicationRepository jobApplicationRepository;
+
+    @Mock
+    private ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+
+    @Mock
+    private OutboxService outboxService;
 
     @Mock
     private JobRepository jobRepository;
@@ -87,6 +95,7 @@ class JobServiceAuthorizationTest {
         applicationA = new JobApplication();
         applicationA.setId(100L);
         applicationA.setJob(jobA);
+        applicationA.setStatus("PENDING");
 
         applicationB = new JobApplication();
         applicationB.setId(200L);
@@ -148,6 +157,7 @@ class JobServiceAuthorizationTest {
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.anyString());
+        verifyNoInteractions(outboxService);
     }
 
     @Test
@@ -159,7 +169,7 @@ class JobServiceAuthorizationTest {
         assertThrows(ForbiddenOperationException.class,
                 () -> jobService.updateJobApplication(dto, "orphan@example.com"));
 
-        verifyNoInteractions(jobApplicationRepository);
+        verifyNoInteractions(jobApplicationRepository, outboxService);
     }
 
     @Test
@@ -175,7 +185,10 @@ class JobServiceAuthorizationTest {
         boolean updated = jobService.updateJobApplication(dto, "employerA@techcorp.com");
 
         assertTrue(updated);
-        verify(jobApplicationRepository).updateStatusAndNotesById("IN_REVIEW", "Good fit", 100L, "employerA@techcorp.com");
+        verify(jobApplicationRepository).updateStatusAndNotesById("IN_REVIEW", "Good fit", 100L,
+                "employerA@techcorp.com");
+        verify(outboxService).recordStatusUpdated(applicationA, "PENDING", "IN_REVIEW", "Good fit",
+                "employerA@techcorp.com");
     }
 
     @Test
@@ -197,6 +210,7 @@ class JobServiceAuthorizationTest {
 
         assertThrows(ResourceNotFoundException.class,
                 () -> jobService.updateJobApplication(dto, "employerA@techcorp.com"));
+        verifyNoInteractions(outboxService);
     }
 
     @Test

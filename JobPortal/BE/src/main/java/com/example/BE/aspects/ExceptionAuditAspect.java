@@ -13,10 +13,7 @@ import java.util.Arrays;
 @Slf4j
 public class ExceptionAuditAspect {
 
-    @AfterThrowing(
-            pointcut = "execution(* com.example.BE..*.*(..))",
-            throwing = "ex"
-    )
+    @AfterThrowing(pointcut = "execution(* com.example.BE..*.*(..))", throwing = "ex")
     public void logAfterException(JoinPoint joinPoint, Exception ex) {
         String methodName = joinPoint.getSignature().toShortString();
         Object[] methodArgs = joinPoint.getArgs();

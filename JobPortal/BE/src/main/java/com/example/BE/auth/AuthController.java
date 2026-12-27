@@ -36,7 +36,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
 
     @PostMapping("/login/public")
-    public ResponseEntity<LoginResponseDto> apiLogin(@RequestBody LoginRequestDto loginRequestDto){
+    public ResponseEntity<LoginResponseDto> apiLogin(@RequestBody LoginRequestDto loginRequestDto) {
         try {
             // Bước 1: Trích xuất thông tin người dùng gửi lên từ DTO
             String username = loginRequestDto.username();
@@ -44,17 +44,18 @@ public class AuthController {
 
             // Bước 2: Đóng gói thông tin vào một Token "chưa xác thực" (Unauthenticated Token)
             // Ở bước này, token chỉ đóng vai trò như một vật chứa dữ liệu thô.
-            UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(username,password);
+            UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
+                    username, password);
 
             // Bước 3: Giao Token cho AuthenticationManager để tiến hành kiểm tra (Xác thực)
-           // Quản lý sẽ đối chiếu với DB (hoặc InMemory) và trả về một Token "đã xác thực" (Authenticated Token) nếu thành công.
+            // Quản lý sẽ đối chiếu với DB (hoặc InMemory) và trả về một Token "đã xác thực" (Authenticated Token) nếu thành công.
             var resultAuthentication = authenticationManager.authenticate(usernamePasswordAuthenticationToken);
             // Generate JWT token
             String jwtToken = jwtUtil.generateJwtToken(resultAuthentication);
 
             var userDto = new UserDto();
             var loggedInUser = (JobPortalUser) resultAuthentication.getPrincipal();
-            BeanUtils.copyProperties(loggedInUser,userDto);
+            BeanUtils.copyProperties(loggedInUser, userDto);
             userDto.setRole(loggedInUser.getRole().getName());
             userDto.setUserId(loggedInUser.getId());
 
@@ -74,7 +75,6 @@ public class AuthController {
     @PostMapping("/register/public")
     public ResponseEntity<?> registerUser(@RequestBody RegisterRequestDto registerRequestDto) {
 
-
         JobPortalUser jobPortalUser = new JobPortalUser();
         BeanUtils.copyProperties(registerRequestDto, jobPortalUser);
         jobPortalUser.setPasswordHash(passwordEncoder.encode(registerRequestDto.password()));
@@ -86,12 +86,8 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body("User registered successfully");
     }
 
-
-
-
-
-    public ResponseEntity<LoginResponseDto> buildErrorResponse(HttpStatus status , String message){
+    public ResponseEntity<LoginResponseDto> buildErrorResponse(HttpStatus status, String message) {
         return ResponseEntity.status(status)
-                .body(new LoginResponseDto(message,null,null));
+                .body(new LoginResponseDto(message, null, null));
     }
 }

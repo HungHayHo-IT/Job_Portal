@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useJobs } from "../context/JobContext";
 import { useAuth } from "../context/AuthContext";
 import ConfirmationModal from "../components/ConfirmationModal";
+import ApplicationTimeline from "../components/ApplicationTimeline";
 
 const AppliedJobs = () => {
   const { appliedJobs, withdrawApplication } = useJobs();
@@ -10,6 +11,14 @@ const AppliedJobs = () => {
   const [notification, setNotification] = useState(null);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [jobToWithdraw, setJobToWithdraw] = useState(null);
+  const [expandedTimelines, setExpandedTimelines] = useState({});
+
+  const toggleTimeline = (applicationId) => {
+    setExpandedTimelines((prev) => ({
+      ...prev,
+      [applicationId]: !prev[applicationId],
+    }));
+  };
 
   const showNotification = (message, type = "success") => {
     setNotification({ message, type });
@@ -186,8 +195,8 @@ const AppliedJobs = () => {
               No Applications Yet
             </h3>
             <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-md mx-auto">
-              You haven't applied for any jobs yet. Start browsing and find your
-              dream job!
+              You haven&apos;t applied for any jobs yet. Start browsing and find
+              your dream job!
             </p>
             <Link
               to="/jobs"
@@ -211,7 +220,7 @@ const AppliedJobs = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6">
-            {appliedJobs
+            {[...appliedJobs]
               .sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt))
               .map((job) => (
                 <div
@@ -287,8 +296,8 @@ const AppliedJobs = () => {
                                 job.workType === "Remote"
                                   ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
                                   : job.workType === "Hybrid"
-                                  ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
-                                  : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
+                                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+                                    : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300"
                               }`}
                             >
                               {job.workType}
@@ -318,6 +327,21 @@ const AppliedJobs = () => {
                         >
                           View Job
                         </Link>
+                        {job.applicationId != null && (
+                          <button
+                            type="button"
+                            aria-expanded={Boolean(
+                              expandedTimelines[job.applicationId]
+                            )}
+                            aria-controls={`timeline-panel-${job.applicationId}`}
+                            onClick={() => toggleTimeline(job.applicationId)}
+                            className="px-6 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors font-semibold"
+                          >
+                            {expandedTimelines[job.applicationId]
+                              ? "Hide Timeline"
+                              : "View Timeline"}
+                          </button>
+                        )}
                         <button
                           onClick={() => handleWithdraw(job.id)}
                           className="px-6 py-2 border-2 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-xl hover:border-red-300 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors font-semibold"
@@ -327,6 +351,19 @@ const AppliedJobs = () => {
                       </div>
                     </div>
                   </div>
+                  {job.applicationId != null &&
+                    expandedTimelines[job.applicationId] && (
+                      <div
+                        id={`timeline-panel-${job.applicationId}`}
+                        className="mt-6"
+                      >
+                        <ApplicationTimeline
+                          applicationId={job.applicationId}
+                          viewerRole="jobseeker"
+                          currentStatus={job.status}
+                        />
+                      </div>
+                    )}
                 </div>
               ))}
           </div>

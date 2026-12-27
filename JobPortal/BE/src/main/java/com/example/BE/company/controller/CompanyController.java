@@ -18,16 +18,14 @@ public class CompanyController {
 
     private final ICompanyService companyService;
 
-
-
     @GetMapping(path = "/public")
-    public ResponseEntity<List<CompanyDto>> getAllCompanies(){
+    public ResponseEntity<List<CompanyDto>> getAllCompanies() {
         List<CompanyDto> companyList = companyService.getAllCompanies();
         return ResponseEntity.ok().body(companyList);
     }
 
     @GetMapping(path = "/admin")
-    public ResponseEntity<List<CompanyDto>> getAllCompaniesForAdmin(){
+    public ResponseEntity<List<CompanyDto>> getAllCompaniesForAdmin() {
         List<CompanyDto> companyList = companyService.getAllCompaniesForAdmin();
         return ResponseEntity.ok().body(companyList);
     }
@@ -46,8 +44,8 @@ public class CompanyController {
 
     @PutMapping(path = "/{id}/admin")
     public ResponseEntity<String> updateCompanyDetails(@PathVariable @NotBlank String id,
-                                                       @RequestBody @Valid CompanyDto companyDto) {
-        boolean isUpdated = companyService.updateCompanyDetails(Long.valueOf(id),companyDto);
+            @RequestBody @Valid CompanyDto companyDto) {
+        boolean isUpdated = companyService.updateCompanyDetails(Long.valueOf(id), companyDto);
         if (isUpdated) {
             return ResponseEntity.status(HttpStatus.OK).body("Company details updated successfully");
         } else {
@@ -60,7 +58,5 @@ public class CompanyController {
         companyService.deleteCompanyById(Long.valueOf(id));
         return ResponseEntity.status(HttpStatus.OK).body("Company record deleted successfully.");
     }
-
-
 
 }

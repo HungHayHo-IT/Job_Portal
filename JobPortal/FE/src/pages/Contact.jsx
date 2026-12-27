@@ -137,7 +137,7 @@ const Contact = () => {
             Get in Touch
           </h1>
           <p className="text-gray-600 dark:text-gray-300 text-lg">
-            Have questions or need help? We're here to assist you!
+            Have questions or need help? We&apos;re here to assist you!
           </p>
         </div>
 
@@ -161,8 +161,8 @@ const Contact = () => {
               <span className="font-semibold">Message sent successfully!</span>
             </div>
             <p className="text-sm">
-              Thank you for contacting us. We'll get back to you within 24-48
-              hours.
+              Thank you for contacting us. We&apos;ll get back to you within
+              24-48 hours.
             </p>
           </div>
         )}
@@ -195,10 +195,14 @@ const Contact = () => {
             {/* Name and Email */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                <label
+                  htmlFor="contact-name"
+                  className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2"
+                >
                   Full Name *
                 </label>
                 <input
+                  id="contact-name"
                   type="text"
                   name="name"
                   value={formData.name}
@@ -218,10 +222,14 @@ const Contact = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                <label
+                  htmlFor="contact-email"
+                  className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2"
+                >
                   Email Address *
                 </label>
                 <input
+                  id="contact-email"
                   type="email"
                   name="email"
                   value={formData.email}
@@ -242,10 +250,10 @@ const Contact = () => {
             </div>
 
             {/* User Type */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">
+            <fieldset>
+              <legend className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">
                 I am a *
-              </label>
+              </legend>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {userTypes.map((type) => (
                   <label
@@ -293,14 +301,18 @@ const Contact = () => {
                   </label>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Subject */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+              <label
+                htmlFor="contact-subject"
+                className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2"
+              >
                 Subject *
               </label>
               <select
+                id="contact-subject"
                 name="subject"
                 value={formData.subject}
                 onChange={handleChange}
@@ -326,10 +338,14 @@ const Contact = () => {
 
             {/* Message */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+              <label
+                htmlFor="contact-message"
+                className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2"
+              >
                 Message *
               </label>
               <textarea
+                id="contact-message"
                 name="message"
                 value={formData.message}
                 onChange={handleChange}

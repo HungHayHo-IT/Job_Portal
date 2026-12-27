@@ -1,8 +1,6 @@
 package com.example.BE.user.controller;
 
-
 import com.example.BE.dto.*;
-import com.example.BE.user.mapper.UserMapper;
 import com.example.BE.user.service.IUserService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.validation.Valid;
@@ -23,7 +21,6 @@ import java.util.Optional;
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class UserController {
-
 
     private final IUserService iUserService;
 
@@ -50,8 +47,7 @@ public class UserController {
         return ResponseEntity.ok(updatedUser);
     }
 
-    @PutMapping(value = "/profile/jobseeker",
-            consumes = MediaType.MULTIPART_FORM_DATA_VALUE) //này chỉ chấp nhận request có Content-Type là multipart/form-data cả dữ liệu dạng text lẫn file
+    @PutMapping(value = "/profile/jobseeker", consumes = MediaType.MULTIPART_FORM_DATA_VALUE) //này chỉ chấp nhận request có Content-Type là multipart/form-data cả dữ liệu dạng text lẫn file
     public ResponseEntity<ProfileDto> createOrUpdateProfile(//@RequestPart dùng để trích xuất từng part trong request multipart/form-data.
             @RequestPart(value = "profile") String profileJson,
             @RequestPart(value = "profilePicture", required = false) MultipartFile profilePicture,
@@ -79,7 +75,7 @@ public class UserController {
             return ResponseEntity.notFound().build();
         }
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType(profileDto.profilePictureType()));//Lấy từ field profilePictureType trong DTO (ví dụ "image/jpeg", "image/png").
+        headers.setContentType(MediaType.parseMediaType(profileDto.profilePictureType())); //Lấy từ field profilePictureType trong DTO (ví dụ "image/jpeg", "image/png").
         headers.setContentLength(picture.length);
         return new ResponseEntity<>(picture, headers, HttpStatus.OK);
     }
@@ -93,16 +89,16 @@ public class UserController {
             return ResponseEntity.notFound().build();
         }
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType(profileDto.resumeType()));//Lấy từ profileDto.resumeType() (ví dụ: "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document").
+        headers.setContentType(MediaType.parseMediaType(profileDto.resumeType())); //Lấy từ profileDto.resumeType() (ví dụ: "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document").
         //Giúp trình duyệt hoặc ứng dụng client biết định dạng file để mở đúng chương trình.
-        headers.setContentLength(resume.length);//Số byte của file CV, giúp client biết khi nào tải xong và hiển thị tiến trình.
-        headers.setContentDispositionFormData("attachment", profileDto.resumeName());// atttachment Yêu cầu trình duyệt tải file xuống thay vì cố gắng hiển thị trực tiếp.
+        headers.setContentLength(resume.length); //Số byte của file CV, giúp client biết khi nào tải xong và hiển thị tiến trình.
+        headers.setContentDispositionFormData("attachment", profileDto.resumeName()); // atttachment Yêu cầu trình duyệt tải file xuống thay vì cố gắng hiển thị trực tiếp.
         return new ResponseEntity<>(resume, headers, HttpStatus.OK);
     }
 
     @PostMapping(value = "/saved-jobs/{jobId}/jobseeker")
     public ResponseEntity<JobDto> saveJob(@PathVariable Long jobId,
-                                          Authentication authentication) {
+            Authentication authentication) {
         String userEmail = authentication.getName();
         JobDto savedJob = iUserService.saveJob(userEmail, jobId);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedJob);
@@ -110,7 +106,7 @@ public class UserController {
 
     @DeleteMapping(value = "/saved-jobs/{jobId}/jobseeker")
     public ResponseEntity<String> unsaveJob(@PathVariable Long jobId,
-                                            Authentication authentication) {
+            Authentication authentication) {
         String userEmail = authentication.getName();
         iUserService.unsaveJob(userEmail, jobId);
         return ResponseEntity.status(HttpStatus.OK).body("Job unsaved successfully");
@@ -133,7 +129,7 @@ public class UserController {
 
     @DeleteMapping(value = "/job-applications/{jobId}/jobseeker")
     public ResponseEntity<String> withdrawApplication(@PathVariable Long jobId,
-                                                      Authentication authentication) {
+            Authentication authentication) {
         String userEmail = authentication.getName();
         iUserService.withdrawApplication(userEmail, jobId);
         return ResponseEntity.status(HttpStatus.OK).body("Application withdrawn successfully");
@@ -144,6 +140,16 @@ public class UserController {
         String userEmail = authentication.getName();
         List<JobApplicationDto> applications = iUserService.getJobSeekerApplications(userEmail);
         return ResponseEntity.ok(applications);
+    }
+
+    // Endpoint xem timeline đơn ứng tuyển dành riêng cho Job Seeker sở hữu đơn.
+    @GetMapping(value = "/job-applications/{applicationId}/timeline/jobseeker")
+    public ResponseEntity<List<ApplicationStatusHistoryDto>> getApplicationTimeline(
+            @PathVariable Long applicationId,
+            Authentication authentication) {
+        List<ApplicationStatusHistoryDto> timeline = iUserService.getApplicationTimeline(applicationId,
+                authentication.getName());
+        return ResponseEntity.ok(timeline);
     }
 
 }

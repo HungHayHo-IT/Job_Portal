@@ -7,7 +7,7 @@ on:
 
   push:
     branches:
-      - main
+      - "**"
 
   workflow_dispatch:
 
@@ -15,14 +15,10 @@ permissions:
   contents: read
 
 jobs:
-  backend-test:
-    name: Backend tests
+  check:
+    name: Quality checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    defaults:
-      run:
-        working-directory: JobPortal/BE
+    timeout-minutes: 20
 
     services:
       mysql:
@@ -53,6 +49,20 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v6
 
+      - name: Install gitleaks
+        run: |
+          GITLEAKS_VERSION="8.30.1"
+          ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/${ARCHIVE}" | sha256sum --check -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "/tmp/${ARCHIVE}" -C "$HOME/.local/bin" gitleaks
+          rm -f "/tmp/${ARCHIVE}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Scan repository for secrets (gitleaks)
+        run: gitleaks dir . --redact --no-banner
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
@@ -60,25 +70,6 @@ jobs:
           java-version: "17"
           cache: maven
           cache-dependency-path: JobPortal/BE/pom.xml
-
-      - name: Grant execute permission to Maven Wrapper
-        run: chmod +x mvnw
-
-      - name: Run backend tests
-        run: ./mvnw -B -ntp verify
-
-  frontend-check:
-    name: Frontend lint and build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    defaults:
-      run:
-        working-directory: JobPortal/FE
-
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v6
 
       - name: Set up Node.js 20
         uses: actions/setup-node@v7
@@ -88,13 +79,31 @@ jobs:
           cache-dependency-path: JobPortal/FE/package-lock.json
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: npm --prefix JobPortal/FE ci
 
-      - name: Run ESLint
-        run: npm run lint
+      - name: Grant execute permission to Maven Wrapper
+        run: chmod +x JobPortal/BE/mvnw
 
-      - name: Build frontend
-        run: npm run build
+      - name: Run quality checks
+        run: npm run check
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-coverage-report
+          path: JobPortal/BE/target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload Surefire test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-surefire-reports
+          path: JobPortal/BE/target/surefire-reports/
+          retention-days: 7
+          if-no-files-found: ignore
 
   docker-build:
     name: Docker images build
@@ -102,8 +111,9 @@ jobs:
     timeout-minutes: 20
 
     needs:
-      - backend-test
-      - frontend-check
+      - check
+
+    if: success() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
 
     steps:
       - name: Checkout source code
