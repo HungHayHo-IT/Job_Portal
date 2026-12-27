@@ -1,13 +1,16 @@
 package com.example.BE.security;
 
+import com.example.BE.logging.CorrelationIdFilter;
 import com.example.BE.security.filter.JwtTokenValidatorFilter;
 import com.example.BE.security.filter.RateLimitFilter;
 import com.example.BE.security.util.CorsProperties;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -24,6 +27,8 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -79,12 +84,26 @@ public class JobPortalSecurityConfig {
         return httpSecurity.build();
     }
 
+    // Chạy trước Spring Security (-100) để mọi response (kể cả 401/403/429) đều có X-Request-Id và MDC requestId.
+    @Bean
+    public FilterRegistrationBean<CorrelationIdFilter> correlationIdFilterRegistration() {
+        FilterRegistrationBean<CorrelationIdFilter> registration = new FilterRegistrationBean<>(
+                new CorrelationIdFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.addUrlPatterns("/*");
+        return registration;
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(corsProperties.getAllowedOrigins());
         config.setAllowedMethods(corsProperties.getAllowedMethods());
         config.setAllowedHeaders(corsProperties.getAllowedHeaders());
+        config.setExposedHeaders(List.of(
+                CorrelationIdFilter.REQUEST_ID_HEADER,
+                "X-Rate-Limit-Remaining",
+                "Retry-After"));
         config.setAllowCredentials(corsProperties.getAllowCredentials());
         config.setMaxAge(corsProperties.getMaxAge());
 

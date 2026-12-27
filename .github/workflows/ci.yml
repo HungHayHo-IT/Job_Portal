@@ -87,14 +87,22 @@ jobs:
       - name: Run quality checks
         run: npm run check
 
-      - name: Upload test and coverage reports on failure
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-coverage-report
+          path: JobPortal/BE/target/site/jacoco/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload Surefire test reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: backend-check-reports
-          path: |
-            JobPortal/BE/target/surefire-reports/
-            JobPortal/BE/target/site/jacoco/
+          name: backend-surefire-reports
+          path: JobPortal/BE/target/surefire-reports/
+          retention-days: 7
           if-no-files-found: ignore
 
   docker-build:
